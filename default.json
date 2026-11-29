@@ -5,7 +5,6 @@
   "automergeType": "pr",
   "automergeStrategy": "merge-commit",
   "platformAutomerge": false,
-  "prCreation": "not-pending",
   "rebaseWhen": "behind-base-branch",
   "timezone": "Europe/London",
   "schedule": ["* 0-5 * * *"],
