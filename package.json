@@ -1,0 +1,12 @@
+{
+  "name": "renovate-config",
+  "private": true,
+  "description": "Validates the tjentic organization's shared Renovate configuration",
+  "scripts": {
+    "validate": "renovate-config-validator --strict --no-global default.json && renovate-config-validator --strict org-inherited-config.json"
+  },
+  "devDependencies": {
+    "renovate": "45.4.0"
+  },
+  "engines": { "node": "^24.22.3 || ^26.13.1" }
+}

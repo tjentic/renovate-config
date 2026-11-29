@@ -1,0 +1,51 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "automerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "merge-commit",
+  "platformAutomerge": false,
+  "prCreation": "not-pending",
+  "rebaseWhen": "behind-base-branch",
+  "timezone": "Europe/London",
+  "schedule": ["* 0-5 * * *"],
+  "lockFileMaintenance": { "enabled": true },
+  "customManagers": [
+    {
+      "description": "Plugin pins in a Claude or Codex marketplace: a url or git-subdir source whose sha pins a Git repository's head",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)\\.(claude-plugin|agents/plugins)/marketplace\\.json$/"],
+      "matchStrings": [
+        "\"url\":\\s*\"(?<packageName>https://[^\"]+)\"[^{}]*?\"sha\":\\s*\"(?<currentDigest>[0-9a-f]{40})\"",
+        "\"sha\":\\s*\"(?<currentDigest>[0-9a-f]{40})\"[^{}]*?\"url\":\\s*\"(?<packageName>https://[^\"]+)\""
+      ],
+      "datasourceTemplate": "git-refs",
+      "versioningTemplate": "git"
+    },
+    {
+      "description": "Plugin pins in a Claude or Codex marketplace: a github source whose sha pins a GitHub repository's head",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)\\.(claude-plugin|agents/plugins)/marketplace\\.json$/"],
+      "matchStrings": [
+        "\"repo\":\\s*\"(?<repository>[^\"/]+/[^\"/]+)\"[^{}]*?\"sha\":\\s*\"(?<currentDigest>[0-9a-f]{40})\"",
+        "\"sha\":\\s*\"(?<currentDigest>[0-9a-f]{40})\"[^{}]*?\"repo\":\\s*\"(?<repository>[^\"/]+/[^\"/]+)\""
+      ],
+      "packageNameTemplate": "https://github.com/{{{repository}}}.git",
+      "datasourceTemplate": "git-refs",
+      "versioningTemplate": "git"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "groupName": "non-major dependencies"
+    },
+    {
+      "description": "Every tjentic publisher pin moves together, whenever its head changes",
+      "matchDatasources": ["git-refs"],
+      "matchPackageNames": ["https://github.com/tjentic/**"],
+      "groupName": "tjentic publisher pins",
+      "schedule": ["at any time"]
+    }
+  ]
+}

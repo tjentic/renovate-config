@@ -1,3 +1,41 @@
 # renovate-config
 
-The tjentic organization's shared Renovate configuration.
+The tjentic organization's shared Renovate configuration. It keeps every repository's plugin pins and other
+dependencies current without a person: Renovate opens the update and merges it once the repository's checks pass.
+
+```mermaid
+flowchart TB
+    Owner[Org owner]:::outside -->|1 installs the app once| App[Mend Renovate app]:::outside
+    subgraph Config[renovate-config]
+        Inherited[org-inherited-config.json]:::inside -->|2 extends| Preset[default.json]:::inside
+        Check[automerge check]:::inside
+    end
+    App -->|3 reads the org default| Inherited
+    App -->|4 opens and merges updates| Repos[tjentic repositories]:::outside
+    App -->|5 looks up each publisher head| Publishers[Publisher repositories]:::outside
+    Check -->|6 reads each repository's Renovate config| Repos
+    classDef inside fill:#1F6FEB,stroke:#0B3D91,color:#FFFFFF
+    classDef outside fill:#F2CC60,stroke:#9A6700,color:#1F2328
+```
+
+| # | What moves |
+| --- | --- |
+| 1 | An org owner installs the hosted Mend Renovate app on the organization. See [set up the app](docs/setup/README.md). |
+| 2 | The org default config makes `default.json` the preset for every repository, with onboarding off and a repository's own config optional. |
+| 3 | The app reads `org-inherited-config.json` from this repository at the start of each run. |
+| 4 | For each repository it opens one pull request per group, then merges it itself once the checks pass. |
+| 5 | For a plugin pin in `.claude-plugin/marketplace.json` or `.agents/plugins/marketplace.json`, it looks up the head of the pinned repository's default branch. |
+| 6 | A daily workflow fails when a public repository's own Renovate config drops the preset or turns automerge off. |
+
+## What the preset does
+
+- Automerges every update through Renovate itself (`platformAutomerge: false`), after the checks pass. GitHub's
+  own auto-merge would merge a repository that has no required checks before its checks ran.
+- Moves every plugin pin whose repository is in the `tjentic` organization as one group, at any time. A pin is a
+  `url`, `git-subdir` or `github` source in a marketplace file, with a full `sha`, such as `agent` in
+  `https://github.com/tjentic/agent-standards.git`. The pin follows the head of the repository's default branch.
+  A source with a `ref` is out of scope: the `sha` would leave the ref behind.
+- Groups other minor, patch and digest updates into one nightly pull request, and pins GitHub Actions to digests.
+
+A repository needs its own `renovate.json` only for something specific to it. The org default config does not
+reach a repository that has one, so that file must extend `github>tjentic/renovate-config`.
