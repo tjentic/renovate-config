@@ -3,6 +3,7 @@
   "private": true,
   "description": "Validates the tjentic organization's shared Renovate configuration",
   "scripts": {
+    "test": "shellcheck .github/scripts/*.sh && .github/scripts/test-check-renovate.sh",
     "validate": "renovate-config-validator --strict --no-global default.json && renovate-config-validator --strict org-inherited-config.json"
   },
   "devDependencies": {
