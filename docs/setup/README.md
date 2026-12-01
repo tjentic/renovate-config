@@ -27,7 +27,11 @@ the organization's `renovate-config` repository by default, so there is nothing 
 
 ## Check the repositories
 
-The `renovate` workflow runs daily, and on every change here. It fails, and names each repository, when:
+The `renovate` workflow runs daily, on every change here and on demand. A change here is gated only on what the
+change can affect: the preset and each repository's own Renovate config. The two checks that depend on the state of
+the organization, dashboard coverage and the installation, run on the daily schedule and on demand, so a repository
+the app has not reached yet fails the daily run and does not block a pull request here. It fails, and names each
+repository, when:
 
 - a repository has no open "Dependency Dashboard" issue opened by `renovate[bot]`. Renovate opens one in every
   repository it covers, so a missing one means the app cannot reach the repository, usually because it was
@@ -42,8 +46,11 @@ A repository gets two days after it is created before it must have a dashboard, 
 two to open it. Archived repositories and forks are left out, because Renovate does not process them. The workflow
 cannot see private repositories, because it runs with this repository's token.
 
-To run the check yourself, from a checkout of this repository:
+To run the whole check yourself, from a checkout of this repository, or to trigger the scheduled mode in GitHub:
 
 ```sh
 GH_TOKEN=$(gh auth token) .github/scripts/check-renovate.sh
+gh workflow run renovate.yml -R tjentic/renovate-config
 ```
+
+Set `CHECK_COVERAGE=false` to leave the two organization checks out, as a pull request run does.

@@ -6,6 +6,8 @@
 #   - a repository has no open Dependency Dashboard issue from Renovate, which is how a repository the app
 #     does not cover shows up, a day after it is added;
 #   - the Renovate app is installed on selected repositories instead of all of them.
+# The last two depend on the state of the organization rather than on a change, so CHECK_COVERAGE=false leaves
+# them out, for a run that gates a change. They run by default.
 # Needs gh and jq, and GH_TOKEN with read access to the organization's repositories. A token that cannot read
 # the app's installation skips that one check. A repository the token cannot list is not checked.
 set -euo pipefail
@@ -20,6 +22,7 @@ installations_url="https://github.com/organizations/${organization}/settings/ins
 # Renovate opens a repository's dashboard a run or two after the repository is added, so a new repository gets
 # two days before it must have one.
 grace_days=2
+check_coverage=${CHECK_COVERAGE:-true}
 problems=0
 
 report() {
@@ -62,6 +65,9 @@ dashboards_in() { # <repository>
 
 check_dashboard() { # <repository> <created within the grace period> <fork> <has_issues>
   local repository=$1 recent=$2 fork=$3 has_issues=$4
+  if [ "$check_coverage" != true ]; then
+    return
+  fi
   if [ "$fork" = true ]; then
     return # Renovate does not process a fork unless the fork opts in.
   fi
@@ -94,7 +100,7 @@ disables_automerge < default.json && report "default.json disables automerge"
 jq -e '.automerge == true' default.json > /dev/null || report "default.json must enable automerge for every update"
 disables_dashboard < default.json && report "default.json turns off the ${dashboard_title}, so every repository would lose it"
 jq -e '.dependencyDashboard.enabled == true' default.json > /dev/null || report "default.json must enable the ${dashboard_title} for every repository"
-check_installation
+[ "$check_coverage" != true ] || check_installation
 
 # Archived repositories are left out: Renovate does not open pull requests in a read-only repository.
 listing=$(gh api --paginate "orgs/${organization}/repos?per_page=100" \
@@ -124,5 +130,9 @@ for row in "${repositories[@]}"; do
   done
 done
 
-echo "checked ${count} repositories (${awaiting} created within ${grace_days} days, so not yet expected to have a dashboard), ${problems} problems"
+if [ "$check_coverage" = true ]; then
+  echo "checked ${count} repositories (${awaiting} created within ${grace_days} days, so not yet expected to have a dashboard), ${problems} problems"
+else
+  echo "checked ${count} repositories' configs without dashboard coverage, ${problems} problems"
+fi
 [ "$problems" -eq 0 ]

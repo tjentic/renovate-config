@@ -25,7 +25,7 @@ flowchart TB
 | 3 | The app reads `org-inherited-config.json` from this repository at the start of each run. |
 | 4 | For each repository it opens one pull request per group, then merges it itself once the checks pass. |
 | 5 | For a `tjentic` pin, in a marketplace file, a workflow or an `action.yml`, it looks up the head of the pinned repository's default branch. |
-| 6 | A daily workflow fails when a repository has no open "Dependency Dashboard" issue from Renovate, when the app is not installed on all repositories, or when a repository's own Renovate config drops the preset or turns automerge or the dashboard off. |
+| 6 | A daily workflow, which a pull request here runs without the two organization checks, fails when a repository has no open "Dependency Dashboard" issue from Renovate, when the app is not installed on all repositories, or when a repository's own Renovate config drops the preset or turns automerge or the dashboard off. |
 
 ## What the preset does
 

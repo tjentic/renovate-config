@@ -71,7 +71,7 @@ add_issues() { # <name> <issues JSON array>
 
 dashboard='{"number": 1, "title": "Dependency Dashboard", "user": {"login": "renovate[bot]"}}'
 
-run_check() { # sets $output and $status
+run_check() { # sets $output and $status; CHECK_COVERAGE comes from the caller's environment
   status=0
   output=$(cd "$case_dir" && PATH="$scratch/bin:$PATH" FIXTURES="$FIXTURES" "$script_dir/check-renovate.sh" 2>&1) || status=$?
 }
@@ -125,6 +125,27 @@ add_repository young 1
 run_check
 assert "a repository inside its grace period passes without a dashboard" "$status"
 assert "the summary counts it as awaiting" "$(contains '1 created within 2 days' && echo 0 || echo 1)"
+
+new_case change_run
+add_repository uncovered 30
+add_issues uncovered '[]'
+installation selected
+CHECK_COVERAGE=false run_check
+assert "a run that gates a change ignores missing dashboards and the installation" "$status"
+assert "it says coverage was not checked" "$(contains 'without dashboard coverage' && echo 0 || echo 1)"
+
+new_case change_run_config
+add_repository optout 30
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__optout__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config"], "automerge": false}' > "$FIXTURES/repos__tjentic__optout__contents__renovate.json"
+CHECK_COVERAGE=false run_check
+assert "a run that gates a change still fails on a repository config" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case scheduled_run
+add_repository uncovered 30
+add_issues uncovered '[]'
+CHECK_COVERAGE=true run_check
+assert "a scheduled run fails on missing dashboards" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
 new_case after_grace
 add_repository older 3
@@ -191,6 +212,13 @@ jq '.dependencyDashboard.enabled = false' "$case_dir/default.json" > "$case_dir/
 mv "$case_dir/default.tmp" "$case_dir/default.json"
 run_check
 assert "a preset that turns the dashboard off fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+# The workflow is what picks the mode, so it must turn coverage on for the schedule and a manual run only.
+coverage_line=$(grep 'CHECK_COVERAGE:' "$repository_root/.github/workflows/renovate.yml" || true)
+assert "the workflow checks coverage on a schedule and a manual run only" \
+  "$([[ $coverage_line == *"github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"* ]] && echo 0 || echo 1)"
+assert "the required check keeps its name" \
+  "$(grep -q '^    name: Renovate automerge$' "$repository_root/.github/workflows/renovate.yml" && echo 0 || echo 1)"
 
 [ "$failures" -eq 0 ] || { echo "${failures} failed"; exit 1; }
 echo "all passed"
