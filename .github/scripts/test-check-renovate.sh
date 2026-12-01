@@ -5,7 +5,9 @@ set -euo pipefail
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repository_root=$(cd "$script_dir/../.." && pwd)
-scratch=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/check-renovate-test.XXXXXX")
+cache_dir=${XDG_CACHE_HOME:-$HOME/.cache}
+mkdir -p "$cache_dir"
+scratch=$(mktemp -d "$cache_dir/check-renovate-test.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 
 # The fake gh answers `gh api [flags] <endpoint> [--jq <filter>]` from $FIXTURES: the endpoint without its query
@@ -32,7 +34,7 @@ FAKE
 chmod +x "$scratch/bin/gh"
 
 timestamp() { # <days ago>
-  jq -n --argjson days "$1" 'now - $days * 86400 | floor | todate'
+  jq -rn --argjson days "$1" 'now - $days * 86400 | floor | todate'
 }
 
 failures=0
@@ -112,6 +114,11 @@ new_case fork
 add_repository forked 30 false true
 run_check
 assert "a fork is left out" "$status"
+
+new_case listing_fails
+rm "$FIXTURES/orgs__tjentic__repos"
+run_check
+assert "a failed repository listing fails the check" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
 new_case grace
 add_repository young 1

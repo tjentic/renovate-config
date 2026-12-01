@@ -60,12 +60,12 @@ dashboards_in() { # <repository>
     --jq ".[] | select(.title == \"${dashboard_title}\" and (has(\"pull_request\") | not)) | .number" | wc -l
 }
 
-check_dashboard() { # <repository> <created_at> <fork> <has_issues>
-  local repository=$1 created_at=$2 fork=$3 has_issues=$4
+check_dashboard() { # <repository> <created within the grace period> <fork> <has_issues>
+  local repository=$1 recent=$2 fork=$3 has_issues=$4
   if [ "$fork" = true ]; then
     return # Renovate does not process a fork unless the fork opts in.
   fi
-  if [[ $created_at > $cutoff ]]; then # ISO 8601 UTC timestamps sort as text
+  if [ "$recent" = true ]; then
     awaiting=$((awaiting + 1))
     return
   fi
@@ -97,15 +97,16 @@ jq -e '.dependencyDashboard.enabled == true' default.json > /dev/null || report 
 check_installation
 
 # Archived repositories are left out: Renovate does not open pull requests in a read-only repository.
-mapfile -t repositories < <(gh api --paginate "orgs/${organization}/repos?per_page=100" \
-  --jq '.[] | select(.archived | not) | [.full_name, .created_at, .fork, .has_issues] | @tsv')
-cutoff=$(jq -n --argjson days "$grace_days" 'now - $days * 86400 | floor | todate')
+listing=$(gh api --paginate "orgs/${organization}/repos?per_page=100" \
+  --jq ".[] | select(.archived | not) | [.full_name, ((.created_at | fromdateiso8601) > now - ${grace_days} * 86400), .fork, .has_issues] | @tsv")
+repositories=()
+[ -z "$listing" ] || mapfile -t repositories <<< "$listing"
 count=0
 awaiting=0
 for row in "${repositories[@]}"; do
-  IFS=$'\t' read -r repository created_at fork has_issues <<< "$row"
+  IFS=$'\t' read -r repository recent fork has_issues <<< "$row"
   count=$((count + 1))
-  check_dashboard "$repository" "$created_at" "$fork" "$has_issues"
+  check_dashboard "$repository" "$recent" "$fork" "$has_issues"
   # An empty repository has no tree: gh api exits non-zero with HTTP 409 and the loop moves on.
   files=$(gh api "repos/${repository}/git/trees/HEAD?recursive=1" \
     --jq '.tree[] | select(.type == "blob") | .path' 2> /dev/null || true)
