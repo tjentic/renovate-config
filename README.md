@@ -24,7 +24,7 @@ flowchart TB
 | 2 | The org default config makes `default.json` the preset for every repository, with onboarding off and a repository's own config optional. |
 | 3 | The app reads `org-inherited-config.json` from this repository at the start of each run. |
 | 4 | For each repository it opens one pull request per group, then merges it itself once the checks pass. |
-| 5 | For a plugin pin in `.claude-plugin/marketplace.json` or `.agents/plugins/marketplace.json`, it looks up the head of the pinned repository's default branch. |
+| 5 | For a `tjentic` pin, in a marketplace file, a workflow or an `action.yml`, it looks up the head of the pinned repository's default branch. |
 | 6 | A daily workflow fails when a public repository's own Renovate config drops the preset or turns automerge off. |
 
 ## What the preset does
@@ -35,6 +35,11 @@ flowchart TB
   `url`, `git-subdir` or `github` source in a marketplace file, with a full `sha`, such as `agent` in
   `https://github.com/tjentic/agent-standards.git`. The pin follows the head of the repository's default branch.
   A source with a `ref` is out of scope: the `sha` would leave the ref behind.
+- Moves, in the same group, every `tjentic` action, reusable workflow or tool pinned by a full sha in
+  `.github/workflows/*.yml` or an `action.yml`: `uses: tjentic/plugin-template@<sha>`, or
+  `git+https://github.com/tjentic/<repository>.git@<sha>`. These repositories publish no tags, so Renovate's own
+  GitHub Actions support skips a bare sha as unversioned. A `uses:` pin with a comment, such as `# v1`, is left to
+  that support. plugin-template's pins of itself stay put: each move would change its head and call for another.
 - Groups other minor, patch and digest updates into one nightly pull request, and pins GitHub Actions to digests.
 
 A repository needs its own `renovate.json` only for something specific to it. The org default config does not
