@@ -11,8 +11,12 @@ GitHub App and choosing its repositories is an owner action.
 3. Confirm. The app signs in to the Mend developer portal at <https://developer.mend.io/github/tjentic>, where
    each repository's run log is.
 
-The org default config is `org-inherited-config.json` in `tjentic/renovate-config`. Mend's hosted app reads it from
-the organization's `renovate-config` repository by default, so there is nothing to enter in the portal.
+The org default config is `org-inherited-config.json` in `tjentic/renovate-config`. It turns onboarding off and makes
+a repository's own config optional, so a new repository needs no "Configure Renovate" pull request. Mend's hosted
+app reads it from the organization's `renovate-config` repository, so there is nothing to enter in the portal, but
+it turns the org default config on only after it sees a commit to that file. A commit made before the app covered
+`renovate-config` does not count. After installing the app, or adding `renovate-config` to its repositories, merge
+a change to the file, then wait a minute.
 
 ## Check that it works
 
