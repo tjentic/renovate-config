@@ -15,6 +15,8 @@ the organization's `renovate-config` repository by default, so there is nothing 
 
 ## Check that it works
 
+- Every repository the app covers has an open "Dependency Dashboard" issue from `renovate[bot]`. A repository
+  without one is outside the app's repository selection, and none of its pins move: go back to step 2.
 - In <https://developer.mend.io/github/tjentic>, open a repository's latest run. It shows the inherited config
   and no onboarding pull request.
 - `tjentic/tjentic` gets one pull request, "Update tjentic publisher pins", whenever a publisher's default branch

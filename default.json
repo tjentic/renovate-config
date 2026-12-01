@@ -32,6 +32,30 @@
       "packageNameTemplate": "https://github.com/{{{repository}}}.git",
       "datasourceTemplate": "git-refs",
       "versioningTemplate": "git"
+    },
+    {
+      "description": "tjentic actions and reusable workflows pinned by a bare sha. They publish no tags, so the github-actions manager skips them as unversioned. A pin with a comment is left to that manager",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/", "/(^|/)action\\.ya?ml$/"],
+      "matchStrings": [
+        "uses:\\s*[\"']?tjentic/(?<repository>[A-Za-z0-9_.-]+)(?:/[^@\\s\"']+)?@(?<currentDigest>[0-9a-f]{40})[\"']?[ \\t]*(?:\\r?\\n|$)"
+      ],
+      "depNameTemplate": "tjentic/{{{repository}}}",
+      "packageNameTemplate": "https://github.com/tjentic/{{{repository}}}.git",
+      "datasourceTemplate": "git-refs",
+      "versioningTemplate": "git"
+    },
+    {
+      "description": "tjentic tools that a workflow or action runs from a git+https URL pinned by sha, such as uv tool run --from",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/", "/(^|/)action\\.ya?ml$/"],
+      "matchStrings": [
+        "git\\+https://github\\.com/tjentic/(?<repository>[A-Za-z0-9_.-]+?)(?:\\.git)?@(?<currentDigest>[0-9a-f]{40})"
+      ],
+      "depNameTemplate": "tjentic/{{{repository}}}",
+      "packageNameTemplate": "https://github.com/tjentic/{{{repository}}}.git",
+      "datasourceTemplate": "git-refs",
+      "versioningTemplate": "git"
     }
   ],
   "packageRules": [
@@ -40,11 +64,17 @@
       "groupName": "non-major dependencies"
     },
     {
-      "description": "Every tjentic publisher pin moves together, whenever its head changes",
+      "description": "Every tjentic pin, of a plugin, action, reusable workflow or tool, moves together whenever its repository's head changes",
       "matchDatasources": ["git-refs"],
       "matchPackageNames": ["https://github.com/tjentic/**"],
       "groupName": "tjentic publisher pins",
       "schedule": ["at any time"]
+    },
+    {
+      "description": "plugin-template pins itself: each move would change its head and call for another, so its own pins stay put",
+      "matchRepositories": ["tjentic/plugin-template"],
+      "matchPackageNames": ["https://github.com/tjentic/plugin-template.git"],
+      "enabled": false
     }
   ]
 }
