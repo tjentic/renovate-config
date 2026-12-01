@@ -13,7 +13,8 @@ and `org-inherited-config.json` is the org default config that applies it. Read 
 ```sh
 npm ci
 npm run validate
-GH_TOKEN=$(gh auth token) .github/scripts/check-automerge.sh
+npm test
+GH_TOKEN=$(gh auth token) .github/scripts/check-renovate.sh
 ```
 
 To test a manager change, run Renovate in dry-run against a checkout that has the files it reads:

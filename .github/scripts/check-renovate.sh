@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# Fail when Renovate does not keep the organization's repositories current. That is when:
+#   - default.json stops enabling automerge or the Dependency Dashboard;
+#   - a repository has its own Renovate config that drops the preset, turns automerge off or turns the
+#     dashboard off;
+#   - a repository has no open Dependency Dashboard issue from Renovate, which is how a repository the app
+#     does not cover shows up, a day after it is added;
+#   - the Renovate app is installed on selected repositories instead of all of them.
+# Needs gh and jq, and GH_TOKEN with read access to the organization's repositories. A token that cannot read
+# the app's installation skips that one check. A repository the token cannot list is not checked.
+set -euo pipefail
+
+organization=tjentic
+preset="github>${organization}/renovate-config"
+config_paths='^(renovate\.json5?|\.renovaterc(\.json5?)?|\.github/renovate\.json5?|\.gitlab/renovate\.json5?|package\.json)$'
+dashboard_title="Dependency Dashboard"
+dashboard_author="renovate[bot]"
+dashboard_author_query="renovate%5Bbot%5D"
+installations_url="https://github.com/organizations/${organization}/settings/installations"
+# Renovate opens a repository's dashboard a run or two after the repository is added, so a new repository gets
+# two days before it must have one.
+grace_days=2
+problems=0
+
+report() {
+  echo "::error::$1"
+  problems=$((problems + 1))
+}
+
+# True when any object anywhere in the config sets automerge to false.
+disables_automerge() {
+  jq -e '[.. | objects | select(.automerge == false)] | length > 0' > /dev/null
+}
+
+# True when any object anywhere in the config turns the dashboard off, as `dependencyDashboard.enabled: false`,
+# the older `dependencyDashboard: false` or the :disableDependencyDashboard preset.
+disables_dashboard() {
+  jq -e '[.. | objects | select(
+    (.dependencyDashboard | if type == "object" then .enabled else . end) == false
+    or ((.extends // []) | arrays | index(":disableDependencyDashboard") != null)
+  )] | length > 0' > /dev/null
+}
+
+check_config() { # <source> <config JSON>
+  local source=$1 config=$2
+  if ! jq -e --arg preset "$preset" '(.extends // []) | index($preset) != null' <<< "$config" > /dev/null; then
+    report "$source does not extend $preset"
+  fi
+  if disables_automerge <<< "$config"; then
+    report "$source disables automerge"
+  fi
+  if disables_dashboard <<< "$config"; then
+    report "$source turns off the ${dashboard_title}, which is how this check sees that Renovate covers the repository"
+  fi
+}
+
+# The number of open issues in a repository that the Renovate bot opened as the dashboard.
+dashboards_in() { # <repository>
+  gh api --paginate "repos/${1}/issues?state=open&creator=${dashboard_author_query}&per_page=100" \
+    --jq ".[] | select(.title == \"${dashboard_title}\" and (has(\"pull_request\") | not)) | .number" | wc -l
+}
+
+check_dashboard() { # <repository> <created_at> <fork> <has_issues>
+  local repository=$1 created_at=$2 fork=$3 has_issues=$4
+  if [ "$fork" = true ]; then
+    return # Renovate does not process a fork unless the fork opts in.
+  fi
+  if [[ $created_at > $cutoff ]]; then # ISO 8601 UTC timestamps sort as text
+    awaiting=$((awaiting + 1))
+    return
+  fi
+  if [ "$has_issues" != true ]; then
+    report "${repository} has issues turned off, so Renovate cannot open its ${dashboard_title}. Turn issues on in the repository's settings"
+  elif [ "$(dashboards_in "$repository")" -eq 0 ]; then
+    report "${repository} has no open ${dashboard_title} issue from ${dashboard_author}, so Renovate is not covering it. Check the app's repository access at ${installations_url}"
+  fi
+}
+
+check_installation() {
+  local selection
+  if ! selection=$(gh api "orgs/${organization}/installations" \
+    --jq '.installations[] | select(.app_slug == "renovate") | .repository_selection' 2> /dev/null); then
+    echo "::notice::Skipped the Renovate app's repository selection: this token cannot read the organization's installations."
+    return
+  fi
+  if [ -z "$selection" ]; then
+    report "The Renovate app is not installed on ${organization}. Install it on All repositories at ${installations_url}"
+  elif [ "$selection" != all ]; then
+    report "The Renovate app is installed on ${selection} repositories, not all of them. Choose All repositories at ${installations_url}"
+  fi
+}
+
+disables_automerge < default.json && report "default.json disables automerge"
+jq -e '.automerge == true' default.json > /dev/null || report "default.json must enable automerge for every update"
+disables_dashboard < default.json && report "default.json turns off the ${dashboard_title}, so every repository would lose it"
+jq -e '.dependencyDashboard.enabled == true' default.json > /dev/null || report "default.json must enable the ${dashboard_title} for every repository"
+check_installation
+
+# Archived repositories are left out: Renovate does not open pull requests in a read-only repository.
+mapfile -t repositories < <(gh api --paginate "orgs/${organization}/repos?per_page=100" \
+  --jq '.[] | select(.archived | not) | [.full_name, .created_at, .fork, .has_issues] | @tsv')
+cutoff=$(jq -n --argjson days "$grace_days" 'now - $days * 86400 | floor | todate')
+count=0
+awaiting=0
+for row in "${repositories[@]}"; do
+  IFS=$'\t' read -r repository created_at fork has_issues <<< "$row"
+  count=$((count + 1))
+  check_dashboard "$repository" "$created_at" "$fork" "$has_issues"
+  # An empty repository has no tree: gh api exits non-zero with HTTP 409 and the loop moves on.
+  files=$(gh api "repos/${repository}/git/trees/HEAD?recursive=1" \
+    --jq '.tree[] | select(.type == "blob") | .path' 2> /dev/null || true)
+  for path in $(grep -E "$config_paths" <<< "$files" || true); do
+    content=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/${repository}/contents/${path}")
+    case "$path" in
+      *.json5 | .renovaterc) report "${repository}/${path} must be JSON named renovate.json" ;;
+      package.json)
+        if jq -e 'has("renovate")' <<< "$content" > /dev/null; then
+          check_config "${repository}/${path}" "$(jq '.renovate' <<< "$content")"
+        fi
+        ;;
+      *) check_config "${repository}/${path}" "$content" ;;
+    esac
+  done
+done
+
+echo "checked ${count} repositories (${awaiting} created within ${grace_days} days, so not yet expected to have a dashboard), ${problems} problems"
+[ "$problems" -eq 0 ]

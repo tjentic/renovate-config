@@ -8,12 +8,12 @@ flowchart TB
     Owner[Org owner]:::outside -->|1 installs the app once| App[Mend Renovate app]:::outside
     subgraph Config[renovate-config]
         Inherited[org-inherited-config.json]:::inside -->|2 extends| Preset[default.json]:::inside
-        Check[automerge check]:::inside
+        Check[daily check]:::inside
     end
     App -->|3 reads the org default| Inherited
     App -->|4 opens and merges updates| Repos[tjentic repositories]:::outside
     App -->|5 looks up each publisher head| Publishers[Publisher repositories]:::outside
-    Check -->|6 reads each repository's Renovate config| Repos
+    Check -->|6 reads each repository's Renovate config and dashboard| Repos
     classDef inside fill:#1F6FEB,stroke:#0B3D91,color:#FFFFFF
     classDef outside fill:#F2CC60,stroke:#9A6700,color:#1F2328
 ```
@@ -25,7 +25,7 @@ flowchart TB
 | 3 | The app reads `org-inherited-config.json` from this repository at the start of each run. |
 | 4 | For each repository it opens one pull request per group, then merges it itself once the checks pass. |
 | 5 | For a `tjentic` pin, in a marketplace file, a workflow or an `action.yml`, it looks up the head of the pinned repository's default branch. |
-| 6 | A daily workflow fails when a public repository's own Renovate config drops the preset or turns automerge off. |
+| 6 | A daily workflow fails when a repository has no open "Dependency Dashboard" issue from Renovate, when the app is not installed on all repositories, or when a repository's own Renovate config drops the preset or turns automerge or the dashboard off. |
 
 ## What the preset does
 
