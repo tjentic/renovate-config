@@ -285,6 +285,14 @@ echo '{"extends": ["github>tjentic/renovate-config"], "packageRules": [{"matchPa
 run_check
 assert "a repository rule that extends an automerge preset as a string fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
+new_case repository_foreign_preset
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config", "github>someone/presets"]}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository config that extends another preset fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
 new_case preset_silent
 jq 'del(.dependencyDashboard)' "$case_dir/default.json" > "$case_dir/default.tmp"
 mv "$case_dir/default.tmp" "$case_dir/default.json"

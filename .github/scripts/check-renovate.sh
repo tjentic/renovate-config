@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fail when Renovate does not keep the organization's repositories current. That is when:
 #   - default.json automerges anything but the tjentic publisher pins, or stops enabling the Dependency Dashboard;
-#   - a repository has its own Renovate config that drops the preset, turns automerge on or off or turns the
+#   - a repository has its own Renovate config that extends anything but the preset, turns automerge on or off or turns the
 #     dashboard off;
 #   - a repository has no open Dependency Dashboard issue from Renovate, which is how a repository the app
 #     does not cover shows up, a day after it is added;
@@ -50,14 +50,15 @@ disables_automerge() {
 disables_dashboard() {
   jq -e '[.. | objects | select(
     (.dependencyDashboard | if type == "object" then .enabled else . end) == false
-    or ((.extends // []) | arrays | index(":disableDependencyDashboard") != null)
+    or ((.extends // []) | if type == "string" then [.] else . end | arrays | index(":disableDependencyDashboard") != null)
   )] | length > 0' > /dev/null
 }
 
 check_config() { # <source> <config JSON>
   local source=$1 config=$2
-  if ! jq -e --arg preset "$preset" '(.extends // []) | index($preset) != null' <<< "$config" > /dev/null; then
-    report "$source does not extend $preset"
+  # The preset alone: another preset's contents are not inspected, so one could enable automerge unseen.
+  if ! jq -e --arg preset "$preset" '(.extends // []) | if type == "string" then [.] else . end | . == [$preset]' <<< "$config" > /dev/null; then
+    report "$source must extend only $preset at its top level"
   fi
   if disables_automerge <<< "$config"; then
     report "$source disables automerge"
