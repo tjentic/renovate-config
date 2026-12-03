@@ -219,6 +219,40 @@ mv "$case_dir/default.tmp" "$case_dir/default.json"
 run_check
 assert "a preset that stops automerging the pins fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
+new_case preset_nested_automerge
+jq '.lockFileMaintenance.automerge = true' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that automerges lock file maintenance fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_automerge_extends
+jq '.extends += [":automergeDigest"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that extends an automerge preset fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_widened_pins
+jq '(.packageRules[] | select(.groupName == "tjentic publisher pins") | .matchPackageNames) = ["**"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that widens the automerging pin rule fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_automerges
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config"], "automerge": true}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository config that enables automerge fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_automerge_preset
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config", ":automergeAll"]}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository config that extends an automerge preset fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
 new_case preset_silent
 jq 'del(.dependencyDashboard)' "$case_dir/default.json" > "$case_dir/default.tmp"
 mv "$case_dir/default.tmp" "$case_dir/default.json"

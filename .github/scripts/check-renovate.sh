@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fail when Renovate does not keep the organization's repositories current. That is when:
 #   - default.json automerges anything but the tjentic publisher pins, or stops enabling the Dependency Dashboard;
-#   - a repository has its own Renovate config that drops the preset, turns automerge off or turns the
+#   - a repository has its own Renovate config that drops the preset, turns automerge on or off or turns the
 #     dashboard off;
 #   - a repository has no open Dependency Dashboard issue from Renovate, which is how a repository the app
 #     does not cover shows up, a day after it is added;
@@ -30,6 +30,15 @@ report() {
   problems=$((problems + 1))
 }
 
+# True when any object anywhere in the config sets automerge to true, or extends an automerge preset such as
+# :automergeAll or :automergeMinor.
+enables_automerge() {
+  jq -e '[.. | objects | select(
+    .automerge == true
+    or ((.extends // []) | arrays | any(type == "string" and test("^:?automerge"; "i")))
+  )] | length > 0' > /dev/null
+}
+
 # True when any object anywhere in the config sets automerge to false.
 disables_automerge() {
   jq -e '[.. | objects | select(.automerge == false)] | length > 0' > /dev/null
@@ -51,6 +60,9 @@ check_config() { # <source> <config JSON>
   fi
   if disables_automerge <<< "$config"; then
     report "$source disables automerge"
+  fi
+  if enables_automerge <<< "$config"; then
+    report "$source enables automerge, which would let an update merge without a review"
   fi
   if disables_dashboard <<< "$config"; then
     report "$source turns off the ${dashboard_title}, which is how this check sees that Renovate covers the repository"
@@ -99,8 +111,13 @@ check_installation() {
 # Only the pin group automerges: the ruleset lets Renovate past the required `review` status, so any other
 # automerged update would merge without a review.
 jq -e '.automerge == false' default.json > /dev/null || report "default.json must not automerge updates by default"
-jq -e '[.packageRules[] | select(.automerge == true)] | length == 1 and .[0].groupName == "tjentic publisher pins"' \
-  default.json > /dev/null || report "default.json must automerge only the tjentic publisher pins group"
+# The one automerging object, anywhere in the file, is the pin rule, and it matches only tjentic git pins.
+jq -e '[.. | objects | select(.automerge == true)] == [.packageRules[] | select(.groupName == "tjentic publisher pins")]
+  and (.packageRules[] | select(.groupName == "tjentic publisher pins")
+    | .matchDatasources == ["git-refs"] and .matchPackageNames == ["https://github.com/tjentic/**"])' \
+  default.json > /dev/null || report "default.json must automerge only the tjentic publisher pins group, which matches only tjentic git pins"
+jq -e '[.. | objects | (.extends // []) | arrays | .[] | select(type == "string" and test("^:?automerge"; "i"))] | length == 0' \
+  default.json > /dev/null || report "default.json must not extend an automerge preset"
 disables_dashboard < default.json && report "default.json turns off the ${dashboard_title}, so every repository would lose it"
 jq -e '.dependencyDashboard.enabled == true' default.json > /dev/null || report "default.json must enable the ${dashboard_title} for every repository"
 [ "$check_coverage" != true ] || check_installation

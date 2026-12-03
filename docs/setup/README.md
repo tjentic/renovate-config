@@ -26,8 +26,9 @@ a change to the file, then wait a minute.
   and no onboarding pull request.
 - `tjentic/tjentic` gets one pull request, "Update tjentic publisher pins", whenever a publisher's default branch
   moves. Renovate merges it when the checks pass.
-- If a pull request waits, check whether the repository now has a branch ruleset or required review. Renovate
-  merges as the app, so such a rule needs the app as a bypass actor.
+- Only the pin pull request merges itself. Another update waits for a review by design. If the pin pull request
+  waits, check whether the repository now has a branch ruleset or required review. Renovate merges as the app,
+  so such a rule needs the app as a bypass actor.
 
 ## Check the repositories
 

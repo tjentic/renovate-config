@@ -1,7 +1,8 @@
 # renovate-config
 
 The tjentic organization's shared Renovate configuration. It keeps every repository's plugin pins and other
-dependencies current without a person: Renovate opens the update and merges it once the repository's checks pass.
+dependencies current: Renovate opens each update, and merges the `tjentic` pin group itself once the repository's checks
+pass. Other updates wait for a review.
 
 ```mermaid
 flowchart TB
@@ -11,7 +12,7 @@ flowchart TB
         Check[daily check]:::inside
     end
     App -->|3 reads the org default| Inherited
-    App -->|4 opens and merges updates| Repos[tjentic repositories]:::outside
+    App -->|4 opens updates, merges the pin group| Repos[tjentic repositories]:::outside
     App -->|5 looks up each publisher head| Publishers[Publisher repositories]:::outside
     Check -->|6 reads each repository's Renovate config and dashboard| Repos
     classDef inside fill:#1F6FEB,stroke:#0B3D91,color:#FFFFFF
