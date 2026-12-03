@@ -293,6 +293,42 @@ echo '{"extends": ["github>tjentic/renovate-config", "github>someone/presets"]}'
 run_check
 assert "a repository config that extends another preset fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
+new_case repository_nested_preset
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config"], "packageRules": [{"matchPackageNames": ["**"], "extends": ["github>someone/presets"]}]}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository rule that extends another preset fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_ignore_tests
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config"], "ignoreTests": true}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository config that ignores tests fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_platform_automerge
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config"], "platformAutomerge": true}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository config that sets platformAutomerge fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_ignore_tests
+jq '.ignoreTests = true' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that ignores tests fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_rule_platform_automerge
+jq '(.packageRules[] | select(.groupName == "tjentic publisher pins")) += {platformAutomerge: true}' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset rule that sets platformAutomerge fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
 new_case preset_silent
 jq 'del(.dependencyDashboard)' "$case_dir/default.json" > "$case_dir/default.tmp"
 mv "$case_dir/default.tmp" "$case_dir/default.json"

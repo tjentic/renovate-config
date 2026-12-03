@@ -40,6 +40,15 @@ enables_automerge() {
   )] | length > 0' > /dev/null
 }
 
+# True when a config other than the preset sets anything else that changes whether or how an update merges: a
+# merge setting anywhere, or an `extends` below the top level, whose preset this check does not inspect.
+changes_merging() {
+  jq -e '. as $top
+    | [.. | objects | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy", "automergeSchedule", "ignoreTests", "requiredStatusChecks"))]
+      + [.. | objects | select(has("extends") and (. != $top)) | "extends"]
+    | length > 0' > /dev/null
+}
+
 # True when any object anywhere in the config sets automerge to false.
 disables_automerge() {
   jq -e '[.. | objects | select(.automerge == false)] | length > 0' > /dev/null
@@ -65,6 +74,9 @@ check_config() { # <source> <config JSON>
   fi
   if enables_automerge <<< "$config"; then
     report "$source enables or configures automerge, which could let an update merge without a review"
+  fi
+  if changes_merging <<< "$config"; then
+    report "$source sets a merge option or a nested preset, which could let an update merge without a review"
   fi
   if disables_dashboard <<< "$config"; then
     report "$source turns off the ${dashboard_title}, which is how this check sees that Renovate covers the repository"
@@ -124,6 +136,13 @@ jq -e '[.packageRules[], .lockFileMaintenance] | all(.automerge != false)' defau
   || report "default.json must not turn automerge off inside a rule"
 # The org default config extends the preset and can override it, so it must not enable automerge either.
 enables_automerge < org-inherited-config.json && report "org-inherited-config.json enables automerge"
+changes_merging < org-inherited-config.json && report "org-inherited-config.json sets a merge option or a nested preset"
+# The preset's own merge settings are fixed: Renovate merges by pull request, after the checks, through its own API.
+jq -e '.platformAutomerge == false and .automergeType == "pr" and .automergeStrategy == "merge-commit"
+  and ([.. | objects | keys[] | select(IN("ignoreTests", "requiredStatusChecks", "automergeSchedule"))] | length == 0)
+  and ([.. | objects | select(has("platformAutomerge") or has("automergeType") or has("automergeStrategy")) | select(has("matchPackageNames") or has("groupName"))] | length == 0)
+  and ([.. | objects | select(has("extends") and has("matchPackageNames"))] | length == 0)' \
+  default.json > /dev/null || report "default.json must merge by pull request through Renovate, after the checks, with no merge option in a rule"
 jq -e '[.. | objects | (.extends // []) | if type == "string" then [.] else . end | arrays | .[] | select(type == "string" and test("^(default)?:?automerge"; "i"))] | length == 0' \
   default.json > /dev/null || report "default.json must not extend an automerge preset"
 disables_dashboard < default.json && report "default.json turns off the ${dashboard_title}, so every repository would lose it"
