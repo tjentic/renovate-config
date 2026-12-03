@@ -35,7 +35,7 @@ report() {
 enables_automerge() {
   jq -e '[.. | objects | select(
     .automerge == true
-    or ((.extends // []) | arrays | any(type == "string" and test("^:?automerge"; "i")))
+    or ((.extends // []) | arrays | any(type == "string" and test("^(default)?:?automerge"; "i")))
   )] | length > 0' > /dev/null
 }
 
@@ -112,11 +112,17 @@ check_installation() {
 # automerged update would merge without a review.
 jq -e '.automerge == false' default.json > /dev/null || report "default.json must not automerge updates by default"
 # The one automerging object, anywhere in the file, is the pin rule, and it matches only tjentic git pins.
-jq -e '[.. | objects | select(.automerge == true)] == [.packageRules[] | select(.groupName == "tjentic publisher pins")]
-  and (.packageRules[] | select(.groupName == "tjentic publisher pins")
-    | .matchDatasources == ["git-refs"] and .matchPackageNames == ["https://github.com/tjentic/**"])' \
-  default.json > /dev/null || report "default.json must automerge only the tjentic publisher pins group, which matches only tjentic git pins"
-jq -e '[.. | objects | (.extends // []) | arrays | .[] | select(type == "string" and test("^:?automerge"; "i"))] | length == 0' \
+jq -e '[.. | objects | select(.automerge == true)] as $automerging
+  | [.packageRules[] | select(.groupName == "tjentic publisher pins")] as $pins
+  | $automerging == $pins and ($pins | length) == 1
+    and ($pins | all(.matchDatasources == ["git-refs"] and .matchPackageNames == ["https://github.com/tjentic/**"]))' \
+  default.json > /dev/null || report "default.json must automerge only one tjentic publisher pins group, which matches only tjentic git pins"
+# Nothing below the top level may switch automerge off again, which would stop the pins merging.
+jq -e '[.packageRules[], .lockFileMaintenance] | all(.automerge != false)' default.json > /dev/null \
+  || report "default.json must not turn automerge off inside a rule"
+# The org default config extends the preset and can override it, so it must not enable automerge either.
+enables_automerge < org-inherited-config.json && report "org-inherited-config.json enables automerge"
+jq -e '[.. | objects | (.extends // []) | arrays | .[] | select(type == "string" and test("^(default)?:?automerge"; "i"))] | length == 0' \
   default.json > /dev/null || report "default.json must not extend an automerge preset"
 disables_dashboard < default.json && report "default.json turns off the ${dashboard_title}, so every repository would lose it"
 jq -e '.dependencyDashboard.enabled == true' default.json > /dev/null || report "default.json must enable the ${dashboard_title} for every repository"

@@ -46,7 +46,7 @@ new_case() { # <name>: an empty org with the app installed on all repositories
   case_dir="$scratch/$1"
   FIXTURES="$case_dir/fixtures"
   mkdir -p "$FIXTURES"
-  cp "$repository_root/default.json" "$case_dir/default.json"
+  cp "$repository_root/default.json" "$repository_root/org-inherited-config.json" "$case_dir/"
   echo '[]' > "$FIXTURES/orgs__tjentic__repos"
   installation all
 }
@@ -252,6 +252,30 @@ echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos_
 echo '{"extends": ["github>tjentic/renovate-config", ":automergeAll"]}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
 run_check
 assert "a repository config that extends an automerge preset fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_duplicate_pin_rule
+jq '.packageRules = [{groupName: "tjentic publisher pins", matchPackageNames: ["**"], automerge: true}] + .packageRules' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset with a second, wider pin rule fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_long_automerge_preset
+jq '.extends += ["default:automergeAll"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that extends default:automergeAll fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_later_rule_disables
+jq '.packageRules += [{matchDatasources: ["git-refs"], automerge: false}]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset with a later rule that turns automerge off fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case org_config_automerges
+jq '.automerge = true' "$case_dir/org-inherited-config.json" > "$case_dir/org.tmp"
+mv "$case_dir/org.tmp" "$case_dir/org-inherited-config.json"
+run_check
+assert "an org default config that enables automerge fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
 new_case preset_silent
 jq 'del(.dependencyDashboard)' "$case_dir/default.json" > "$case_dir/default.tmp"
