@@ -31,11 +31,12 @@ report() {
 }
 
 # True when any object anywhere in the config sets automerge to true, or extends an automerge preset such as
-# :automergeAll or :automergeMinor.
+# :automergeAll or :automergeMinor. Any `automerge*` preset counts, even one that only sets the type, so that a
+# repository takes no part in the decision. A string `extends` is a one-item list, as Renovate reads it.
 enables_automerge() {
   jq -e '[.. | objects | select(
     .automerge == true
-    or ((.extends // []) | arrays | any(type == "string" and test("^(default)?:?automerge"; "i")))
+    or ((.extends // []) | if type == "string" then [.] else . end | arrays | any(type == "string" and test("^(default)?:?automerge"; "i")))
   )] | length > 0' > /dev/null
 }
 
@@ -62,7 +63,7 @@ check_config() { # <source> <config JSON>
     report "$source disables automerge"
   fi
   if enables_automerge <<< "$config"; then
-    report "$source enables automerge, which would let an update merge without a review"
+    report "$source enables or configures automerge, which could let an update merge without a review"
   fi
   if disables_dashboard <<< "$config"; then
     report "$source turns off the ${dashboard_title}, which is how this check sees that Renovate covers the repository"
@@ -122,7 +123,7 @@ jq -e '[.packageRules[], .lockFileMaintenance] | all(.automerge != false)' defau
   || report "default.json must not turn automerge off inside a rule"
 # The org default config extends the preset and can override it, so it must not enable automerge either.
 enables_automerge < org-inherited-config.json && report "org-inherited-config.json enables automerge"
-jq -e '[.. | objects | (.extends // []) | arrays | .[] | select(type == "string" and test("^(default)?:?automerge"; "i"))] | length == 0' \
+jq -e '[.. | objects | (.extends // []) | if type == "string" then [.] else . end | arrays | .[] | select(type == "string" and test("^(default)?:?automerge"; "i"))] | length == 0' \
   default.json > /dev/null || report "default.json must not extend an automerge preset"
 disables_dashboard < default.json && report "default.json turns off the ${dashboard_title}, so every repository would lose it"
 jq -e '.dependencyDashboard.enabled == true' default.json > /dev/null || report "default.json must enable the ${dashboard_title} for every repository"
