@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fail when Renovate does not keep the organization's repositories current. That is when:
-#   - default.json stops enabling automerge or the Dependency Dashboard;
-#   - a repository has its own Renovate config that drops the preset, turns automerge off or turns the
+#   - default.json automerges anything but the tjentic publisher pins, or stops enabling the Dependency Dashboard;
+#   - a repository has its own Renovate config that extends anything but the preset, turns automerge on or off or turns the
 #     dashboard off;
 #   - a repository has no open Dependency Dashboard issue from Renovate, which is how a repository the app
 #     does not cover shows up, a day after it is added;
@@ -30,6 +30,25 @@ report() {
   problems=$((problems + 1))
 }
 
+# True when any object anywhere in the config sets automerge to true, or extends an automerge preset such as
+# :automergeAll or :automergeMinor. Any `automerge*` preset counts, even one that only sets the type, so that a
+# repository takes no part in the decision. A string `extends` is a one-item list, as Renovate reads it.
+enables_automerge() {
+  jq -e '[.. | objects | select(
+    .automerge == true
+    or ((.extends // []) | if type == "string" then [.] else . end | arrays | any(type == "string" and test("^(default)?:?automerge"; "i")))
+  )] | length > 0' > /dev/null
+}
+
+# True when a config other than the preset sets anything else that changes whether or how an update merges: a
+# merge setting anywhere, or an `extends` below the top level, whose preset this check does not inspect.
+changes_merging() {
+  jq -e '. as $top
+    | [.. | objects | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy", "automergeSchedule", "ignoreTests", "requiredStatusChecks"))]
+      + [.. | objects | select(has("extends") and (. != $top)) | "extends"]
+    | length > 0' > /dev/null
+}
+
 # True when any object anywhere in the config sets automerge to false.
 disables_automerge() {
   jq -e '[.. | objects | select(.automerge == false)] | length > 0' > /dev/null
@@ -40,17 +59,24 @@ disables_automerge() {
 disables_dashboard() {
   jq -e '[.. | objects | select(
     (.dependencyDashboard | if type == "object" then .enabled else . end) == false
-    or ((.extends // []) | arrays | index(":disableDependencyDashboard") != null)
+    or ((.extends // []) | if type == "string" then [.] else . end | arrays | index(":disableDependencyDashboard") != null)
   )] | length > 0' > /dev/null
 }
 
 check_config() { # <source> <config JSON>
   local source=$1 config=$2
-  if ! jq -e --arg preset "$preset" '(.extends // []) | index($preset) != null' <<< "$config" > /dev/null; then
-    report "$source does not extend $preset"
+  # The preset alone: another preset's contents are not inspected, so one could enable automerge unseen.
+  if ! jq -e --arg preset "$preset" '(.extends // []) | if type == "string" then [.] else . end | . == [$preset]' <<< "$config" > /dev/null; then
+    report "$source must extend only $preset at its top level"
   fi
   if disables_automerge <<< "$config"; then
     report "$source disables automerge"
+  fi
+  if enables_automerge <<< "$config"; then
+    report "$source enables or configures automerge, which could let an update merge without a review"
+  fi
+  if changes_merging <<< "$config"; then
+    report "$source sets a merge option or a nested preset, which could let an update merge without a review"
   fi
   if disables_dashboard <<< "$config"; then
     report "$source turns off the ${dashboard_title}, which is how this check sees that Renovate covers the repository"
@@ -96,8 +122,32 @@ check_installation() {
   fi
 }
 
-disables_automerge < default.json && report "default.json disables automerge"
-jq -e '.automerge == true' default.json > /dev/null || report "default.json must enable automerge for every update"
+# Only the pin group automerges: the ruleset lets Renovate past the required `review` status, so any other
+# automerged update would merge without a review.
+jq -e '.automerge == false' default.json > /dev/null || report "default.json must not automerge updates by default"
+# The one automerging object, anywhere in the file, is the pin rule, and it matches only tjentic git pins.
+jq -e '[.. | objects | select(.automerge == true)] as $automerging
+  | [.packageRules[] | select(.groupName == "tjentic publisher pins")] as $pins
+  | $automerging == $pins and ($pins | length) == 1
+    and ($pins | all(.matchDatasources == ["git-refs"] and .matchPackageNames == ["https://github.com/tjentic/**"]))' \
+  default.json > /dev/null || report "default.json must automerge only one tjentic publisher pins group, which matches only tjentic git pins"
+# Nothing below the top level may switch automerge off again, which would stop the pins merging.
+jq -e '[.packageRules[], .lockFileMaintenance] | all(.automerge != false)' default.json > /dev/null \
+  || report "default.json must not turn automerge off inside a rule"
+# The org default config extends the preset and can override it, so it must not enable automerge either.
+enables_automerge < org-inherited-config.json && report "org-inherited-config.json enables automerge"
+changes_merging < org-inherited-config.json && report "org-inherited-config.json sets a merge option or a nested preset"
+jq -e --arg preset "$preset" '.extends == [$preset]' org-inherited-config.json > /dev/null \
+  || report "org-inherited-config.json must extend only $preset"
+# The preset's own merge settings are fixed: Renovate merges by pull request, after the checks, through its own API.
+jq -e '. as $top | .platformAutomerge == false and .automergeType == "pr" and .automergeStrategy == "merge-commit"
+  and ([.. | objects | keys[] | select(IN("ignoreTests", "requiredStatusChecks", "automergeSchedule"))] | length == 0)
+  and ([.. | objects | select(. != $top) | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy"))] | length == 0)
+  and ([.. | objects | select(. != $top) | select(has("extends"))] | length == 0)
+  and (.extends == ["config:recommended", "helpers:pinGitHubActionDigests"])' \
+  default.json > /dev/null || report "default.json must merge by pull request through Renovate, after the checks, with no merge option in a rule"
+jq -e '[.. | objects | (.extends // []) | if type == "string" then [.] else . end | arrays | .[] | select(type == "string" and test("^(default)?:?automerge"; "i"))] | length == 0' \
+  default.json > /dev/null || report "default.json must not extend an automerge preset"
 disables_dashboard < default.json && report "default.json turns off the ${dashboard_title}, so every repository would lose it"
 jq -e '.dependencyDashboard.enabled == true' default.json > /dev/null || report "default.json must enable the ${dashboard_title} for every repository"
 [ "$check_coverage" != true ] || check_installation

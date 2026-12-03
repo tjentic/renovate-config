@@ -46,7 +46,7 @@ new_case() { # <name>: an empty org with the app installed on all repositories
   case_dir="$scratch/$1"
   FIXTURES="$case_dir/fixtures"
   mkdir -p "$FIXTURES"
-  cp "$repository_root/default.json" "$case_dir/default.json"
+  cp "$repository_root/default.json" "$repository_root/org-inherited-config.json" "$case_dir/"
   echo '[]' > "$FIXTURES/orgs__tjentic__repos"
   installation all
 }
@@ -200,6 +200,152 @@ echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos_
 echo '{"extends": ["github>tjentic/renovate-config"], "dependencyDashboard": {"enabled": true}}' > "$FIXTURES/repos__tjentic__optin__contents__renovate.json"
 run_check
 assert "a repository config that leaves the dashboard on passes" "$status"
+
+new_case preset_automerges_all
+jq '.automerge = true' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that automerges every update fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_automerges_other_group
+jq '.packageRules[0].automerge = true' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that automerges a group besides the pins fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_pins_stay
+jq '(.packageRules[] | select(.groupName == "tjentic publisher pins")) |= del(.automerge)' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that stops automerging the pins fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_nested_automerge
+jq '.lockFileMaintenance.automerge = true' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that automerges lock file maintenance fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_automerge_extends
+jq '.extends += [":automergeDigest"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that extends an automerge preset fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_widened_pins
+jq '(.packageRules[] | select(.groupName == "tjentic publisher pins") | .matchPackageNames) = ["**"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that widens the automerging pin rule fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_automerges
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config"], "automerge": true}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository config that enables automerge fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_automerge_preset
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config", ":automergeAll"]}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository config that extends an automerge preset fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_duplicate_pin_rule
+jq '.packageRules = [{groupName: "tjentic publisher pins", matchPackageNames: ["**"], automerge: true}] + .packageRules' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset with a second, wider pin rule fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_long_automerge_preset
+jq '.extends += ["default:automergeAll"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that extends default:automergeAll fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_later_rule_disables
+jq '.packageRules += [{matchDatasources: ["git-refs"], automerge: false}]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset with a later rule that turns automerge off fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case org_config_automerges
+jq '.automerge = true' "$case_dir/org-inherited-config.json" > "$case_dir/org.tmp"
+mv "$case_dir/org.tmp" "$case_dir/org-inherited-config.json"
+run_check
+assert "an org default config that enables automerge fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_automerge_string
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config"], "packageRules": [{"matchPackageNames": ["**"], "extends": ":automergeAll"}]}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository rule that extends an automerge preset as a string fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_foreign_preset
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config", "github>someone/presets"]}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository config that extends another preset fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_nested_preset
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config"], "packageRules": [{"matchPackageNames": ["**"], "extends": ["github>someone/presets"]}]}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository rule that extends another preset fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_ignore_tests
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config"], "ignoreTests": true}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository config that ignores tests fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_platform_automerge
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config"], "platformAutomerge": true}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository config that sets platformAutomerge fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_ignore_tests
+jq '.ignoreTests = true' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that ignores tests fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_rule_platform_automerge
+jq '(.packageRules[] | select(.groupName == "tjentic publisher pins")) += {platformAutomerge: true}' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset rule that sets platformAutomerge fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_later_rule_platform
+jq '.packageRules += [{matchDatasources: ["git-refs"], platformAutomerge: true}]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset rule matched by datasource that sets platformAutomerge fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_foreign_extends
+jq '.extends += ["github>someone/presets"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that extends a foreign preset fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case org_config_foreign_extends
+jq '.extends += ["github>someone/presets"]' "$case_dir/org-inherited-config.json" > "$case_dir/org.tmp"
+mv "$case_dir/org.tmp" "$case_dir/org-inherited-config.json"
+run_check
+assert "an org default config that extends a foreign preset fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
 new_case preset_silent
 jq 'del(.dependencyDashboard)' "$case_dir/default.json" > "$case_dir/default.tmp"
