@@ -201,6 +201,24 @@ echo '{"extends": ["github>tjentic/renovate-config"], "dependencyDashboard": {"e
 run_check
 assert "a repository config that leaves the dashboard on passes" "$status"
 
+new_case preset_automerges_all
+jq '.automerge = true' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that automerges every update fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_automerges_other_group
+jq '.packageRules[0].automerge = true' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that automerges a group besides the pins fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_pins_stay
+jq '(.packageRules[] | select(.groupName == "tjentic publisher pins")) |= del(.automerge)' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that stops automerging the pins fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
 new_case preset_silent
 jq 'del(.dependencyDashboard)' "$case_dir/default.json" > "$case_dir/default.tmp"
 mv "$case_dir/default.tmp" "$case_dir/default.json"

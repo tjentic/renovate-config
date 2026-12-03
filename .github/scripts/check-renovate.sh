@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fail when Renovate does not keep the organization's repositories current. That is when:
-#   - default.json stops enabling automerge or the Dependency Dashboard;
+#   - default.json automerges anything but the tjentic publisher pins, or stops enabling the Dependency Dashboard;
 #   - a repository has its own Renovate config that drops the preset, turns automerge off or turns the
 #     dashboard off;
 #   - a repository has no open Dependency Dashboard issue from Renovate, which is how a repository the app
@@ -96,8 +96,11 @@ check_installation() {
   fi
 }
 
-disables_automerge < default.json && report "default.json disables automerge"
-jq -e '.automerge == true' default.json > /dev/null || report "default.json must enable automerge for every update"
+# Only the pin group automerges: the ruleset lets Renovate past the required `review` status, so any other
+# automerged update would merge without a review.
+jq -e '.automerge == false' default.json > /dev/null || report "default.json must not automerge updates by default"
+jq -e '[.packageRules[] | select(.automerge == true)] | length == 1 and .[0].groupName == "tjentic publisher pins"' \
+  default.json > /dev/null || report "default.json must automerge only the tjentic publisher pins group"
 disables_dashboard < default.json && report "default.json turns off the ${dashboard_title}, so every repository would lose it"
 jq -e '.dependencyDashboard.enabled == true' default.json > /dev/null || report "default.json must enable the ${dashboard_title} for every repository"
 [ "$check_coverage" != true ] || check_installation

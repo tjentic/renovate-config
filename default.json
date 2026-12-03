@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-  "automerge": true,
+  "automerge": false,
   "dependencyDashboard": { "enabled": true },
   "automergeType": "pr",
   "automergeStrategy": "merge-commit",
@@ -69,7 +69,8 @@
       "matchDatasources": ["git-refs"],
       "matchPackageNames": ["https://github.com/tjentic/**"],
       "groupName": "tjentic publisher pins",
-      "schedule": ["at any time"]
+      "schedule": ["at any time"],
+      "automerge": true
     },
     {
       "description": "plugin-template pins itself: each move would change its head and call for another, so its own pins stay put",

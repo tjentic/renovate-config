@@ -23,14 +23,16 @@ flowchart TB
 | 1 | An org owner installs the hosted Mend Renovate app on the organization. See [set up the app](docs/setup/README.md). |
 | 2 | The org default config makes `default.json` the preset for every repository, with onboarding off and a repository's own config optional. |
 | 3 | The app reads `org-inherited-config.json` from this repository at the start of each run. |
-| 4 | For each repository it opens one pull request per group, then merges it itself once the checks pass. |
+| 4 | For each repository it opens one pull request per group, then merges it itself once the checks pass, if it is the `tjentic` pin group. |
 | 5 | For a `tjentic` pin, in a marketplace file, a workflow or an `action.yml`, it looks up the head of the pinned repository's default branch. |
 | 6 | A daily workflow, which a pull request here runs without the two organization checks, fails when a repository has no open "Dependency Dashboard" issue from Renovate, when the app is not installed on all repositories, or when a repository's own Renovate config drops the preset or turns automerge or the dashboard off. |
 
 ## What the preset does
 
-- Automerges every update through Renovate itself (`platformAutomerge: false`), after the checks pass. GitHub's
-  own auto-merge would merge a repository that has no required checks before its checks ran.
+- Automerges only the group of `tjentic` pins below, through Renovate itself (`platformAutomerge: false`), after the
+  checks pass. Every other update waits for a person or agent, because the repositories' rulesets let Renovate merge
+  without the required `review` status, and only the pin group is meant to use that. GitHub's own auto-merge would
+  wait for a status Renovate never sets.
 - Moves every plugin pin whose repository is in the `tjentic` organization as one group, at any time. A pin is a
   `url`, `git-subdir` or `github` source in a marketplace file, with a full `sha`, such as `agent` in
   `https://github.com/tjentic/agent-standards.git`. The pin follows the head of the repository's default branch.

@@ -4,8 +4,9 @@ The tjentic organization's shared Renovate configuration. `default.json` is the 
 and `org-inherited-config.json` is the org default config that applies it. Read the [README](README.md) first.
 
 - Use no GitHub App of our own and no bot identity. The hosted Mend Renovate app is the only automation identity.
-- Do not set `platformAutomerge`: no branch rulesets or required checks exist, so GitHub's auto-merge would merge
-  before the checks ran.
+- Do not set `platformAutomerge`: each ruleset requires `review`, which Renovate bypasses, so GitHub's auto-merge
+  would wait for a status that never comes. Automerge only the `tjentic` pin group: the bypass would let any other
+  automerged update merge without a review.
 - Keep a repository's own `renovate.json` rare. Extend the preset instead of copying it.
 
 ## Verify a change
