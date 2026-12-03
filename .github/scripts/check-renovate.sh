@@ -137,11 +137,14 @@ jq -e '[.packageRules[], .lockFileMaintenance] | all(.automerge != false)' defau
 # The org default config extends the preset and can override it, so it must not enable automerge either.
 enables_automerge < org-inherited-config.json && report "org-inherited-config.json enables automerge"
 changes_merging < org-inherited-config.json && report "org-inherited-config.json sets a merge option or a nested preset"
+jq -e --arg preset "$preset" '.extends == [$preset]' org-inherited-config.json > /dev/null \
+  || report "org-inherited-config.json must extend only $preset"
 # The preset's own merge settings are fixed: Renovate merges by pull request, after the checks, through its own API.
-jq -e '.platformAutomerge == false and .automergeType == "pr" and .automergeStrategy == "merge-commit"
+jq -e '. as $top | .platformAutomerge == false and .automergeType == "pr" and .automergeStrategy == "merge-commit"
   and ([.. | objects | keys[] | select(IN("ignoreTests", "requiredStatusChecks", "automergeSchedule"))] | length == 0)
-  and ([.. | objects | select(has("platformAutomerge") or has("automergeType") or has("automergeStrategy")) | select(has("matchPackageNames") or has("groupName"))] | length == 0)
-  and ([.. | objects | select(has("extends") and has("matchPackageNames"))] | length == 0)' \
+  and ([.. | objects | select(. != $top) | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy"))] | length == 0)
+  and ([.. | objects | select(. != $top) | select(has("extends"))] | length == 0)
+  and (.extends == ["config:recommended", "helpers:pinGitHubActionDigests"])' \
   default.json > /dev/null || report "default.json must merge by pull request through Renovate, after the checks, with no merge option in a rule"
 jq -e '[.. | objects | (.extends // []) | if type == "string" then [.] else . end | arrays | .[] | select(type == "string" and test("^(default)?:?automerge"; "i"))] | length == 0' \
   default.json > /dev/null || report "default.json must not extend an automerge preset"

@@ -329,6 +329,24 @@ mv "$case_dir/default.tmp" "$case_dir/default.json"
 run_check
 assert "a preset rule that sets platformAutomerge fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
+new_case preset_later_rule_platform
+jq '.packageRules += [{matchDatasources: ["git-refs"], platformAutomerge: true}]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset rule matched by datasource that sets platformAutomerge fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_foreign_extends
+jq '.extends += ["github>someone/presets"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that extends a foreign preset fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case org_config_foreign_extends
+jq '.extends += ["github>someone/presets"]' "$case_dir/org-inherited-config.json" > "$case_dir/org.tmp"
+mv "$case_dir/org.tmp" "$case_dir/org-inherited-config.json"
+run_check
+assert "an org default config that extends a foreign preset fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
 new_case preset_silent
 jq 'del(.dependencyDashboard)' "$case_dir/default.json" > "$case_dir/default.tmp"
 mv "$case_dir/default.tmp" "$case_dir/default.json"
