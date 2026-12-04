@@ -5,8 +5,9 @@ and `org-inherited-config.json` is the org default config that applies it. Read 
 
 - Use no GitHub App of our own and no bot identity. The hosted Mend Renovate app is the only automation identity.
 - Do not set `platformAutomerge`: each ruleset requires `review`, which Renovate bypasses, so GitHub's auto-merge
-  would wait for a status that never comes. Automerge only non-major updates and the `tjentic` pin group: the bypass
-  would let a major update merge without a review. Source: Tommy, 2026-12-04.
+  would wait for a status that never comes. Automerge only minor, patch, pin and pinDigest updates and the `tjentic`
+  pin group: the bypass would let a major update, a moved-tag digest or a third-party git pin merge without a
+  review. Source: Tommy, 2026-12-04.
 - Keep a repository's own `renovate.json` rare. Extend the preset instead of copying it.
 
 ## Verify a change

@@ -214,13 +214,13 @@ run_check
 assert "a preset that automerges a rule besides the non-major updates and the pins fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
 new_case preset_automerges_major
-jq '.packageRules[1].matchUpdateTypes += ["major"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+jq '.packageRules[0].matchUpdateTypes += ["major"]' "$case_dir/default.json" > "$case_dir/default.tmp"
 mv "$case_dir/default.tmp" "$case_dir/default.json"
 run_check
 assert "a preset that automerges major updates fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
 new_case preset_non_major_stay
-jq 'del(.packageRules[1].automerge)' "$case_dir/default.json" > "$case_dir/default.tmp"
+jq 'del(.packageRules[0].automerge)' "$case_dir/default.json" > "$case_dir/default.tmp"
 mv "$case_dir/default.tmp" "$case_dir/default.json"
 run_check
 assert "a preset that stops automerging non-major updates fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
@@ -264,7 +264,7 @@ run_check
 assert "an org default config that removes the release delay fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
 new_case preset_non_major_narrowed
-jq '.packageRules[1].matchPackageNames = ["nothing"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+jq '.packageRules[0].matchPackageNames = ["nothing"]' "$case_dir/default.json" > "$case_dir/default.tmp"
 mv "$case_dir/default.tmp" "$case_dir/default.json"
 run_check
 assert "a preset that narrows the non-major automerge rule fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
@@ -292,7 +292,7 @@ run_check
 assert "a repository config that sets stabilityDays fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
 new_case preset_automerges_third_party_digest
-jq '.packageRules[1].matchUpdateTypes += ["digest"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+jq '.packageRules[0].matchUpdateTypes += ["digest"]' "$case_dir/default.json" > "$case_dir/default.tmp"
 mv "$case_dir/default.tmp" "$case_dir/default.json"
 run_check
 assert "a preset that automerges digest updates of anything but tjentic pins fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"

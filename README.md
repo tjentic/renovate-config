@@ -26,7 +26,7 @@ flowchart TB
 | 3 | The app reads `org-inherited-config.json` from this repository at the start of each run. |
 | 4 | For each repository it opens one pull request per group, then merges it itself once the checks pass, if it is a minor, patch, pin or pinDigest update. Any other waits for a review. |
 | 5 | For a `tjentic` pin, in a marketplace file, a workflow or an `action.yml`, it looks up the head of the pinned repository's default branch. |
-| 6 | A daily workflow, which a pull request here runs without the two organization checks, fails when a repository has no open "Dependency Dashboard" issue from Renovate, when the app is not installed on all repositories, or when a repository's own Renovate config extends anything but the preset or turns automerge or the dashboard off. |
+| 6 | A daily workflow, which a pull request here runs without the two organization checks, fails when a repository has no open "Dependency Dashboard" issue from Renovate, when the app is not installed on all repositories, or when a repository's own Renovate config extends anything but the preset turns automerge or the dashboard off, or sets a release delay option. |
 
 ## What the preset does
 
@@ -38,7 +38,7 @@ flowchart TB
   digest update, such as a moved action tag. Neither has a release to delay, so there is no way to vet the new code
   first. A first pin to a digest merges, because it fixes the version already in use.
 - Waits three days after a release from outside the `tjentic` organization (`minimumReleaseAge`), so a bad or
-  malicious release is usually pulled before it lands. A `tjentic` pin has no delay, and a security fix is exempt,
+  malicious release is usually pulled before it lands. A `tjentic` pin has no delay (the rule exempts packages named `tjentic/…` or `https://github.com/tjentic/…`), and a security fix is exempt,
   because Renovate's vulnerability alerts clear the delay. A source that publishes no release time, such as a Docker
   tag, is not delayed (`timestamp-optional`): required timestamps would hold those updates
   back for good, which a dry run showed for a Docker tag. A 0.x minor release counts as minor, so it merges too, once
@@ -52,7 +52,7 @@ flowchart TB
   `git+https://github.com/tjentic/<repository>.git@<sha>`. These repositories publish no tags, so Renovate's own
   GitHub Actions support skips a bare sha as unversioned. A `uses:` pin with a comment, such as `# v1`, is left to
   that support. plugin-template's pins of itself stay put: each move would change its head and call for another.
-- Groups minor, patch and digest updates into one nightly pull request, and pins GitHub Actions to digests.
+- Groups minor, patch and pin updates into one nightly pull request, and digest updates into another, and pins GitHub Actions to digests.
 
 A repository needs its own `renovate.json` only for something specific to it. The org default config does not
 reach a repository that has one, so that file must extend `github>tjentic/renovate-config`.

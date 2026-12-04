@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Fail when Renovate does not keep the organization's repositories current. That is when:
-#   - default.json automerges a major update, or stops enabling the Dependency Dashboard;
-#   - a repository has its own Renovate config that extends anything but the preset, turns automerge on or off or turns the
-#     dashboard off;
+#   - default.json automerges a major update or a digest update outside the tjentic pins, or stops enabling the Dependency Dashboard;
+#   - a repository has its own Renovate config that extends anything but the preset, turns automerge on or off, sets a
+#     release delay option or turns the dashboard off;
 #   - a repository has no open Dependency Dashboard issue from Renovate, which is how a repository the app
 #     does not cover shows up, a day after it is added;
 #   - the Renovate app is installed on selected repositories instead of all of them.
@@ -122,16 +122,16 @@ check_installation() {
   fi
 }
 
-# Only non-major updates and the pin group automerge: a major update needs a review, and the ruleset lets Renovate past
+# Only minor, patch, pin and pinDigest updates and the pin group automerge: a major or other digest update needs a review, and the ruleset lets Renovate past
 # the required `review` status.
 jq -e '.automerge == false' default.json > /dev/null || report "default.json must not automerge updates by default"
 # Every automerging object, anywhere in the file, is a direct package rule: the non-major rule, which has exactly these
 # keys so no matcher narrows it, or the pin rule, which matches only tjentic git pins. Each is there once.
 jq -e '[.packageRules[] | select(.groupName == "tjentic publisher pins")] as $pins
-  | [.packageRules[] | select(.automerge == true and .groupName == null)] as $rules
+  | [.packageRules[] | select(.automerge == true and .groupName == "non-major dependencies")] as $rules
   | ($pins | length) == 1 and ($pins[0].automerge == true)
     and ($pins | all(.matchDatasources == ["git-refs"] and .matchPackageNames == ["https://github.com/tjentic/**"]))
-    and ($rules | length) == 1 and ($rules[0] | del(.description)) == {matchDatasources: ["!git-refs"], matchUpdateTypes: ["minor", "patch", "pin", "pinDigest"], automerge: true}
+    and ($rules | length) == 1 and ($rules[0] | del(.description)) == {matchDatasources: ["!git-refs"], matchUpdateTypes: ["minor", "patch", "pin", "pinDigest"], groupName: "non-major dependencies", automerge: true}
     and ([.. | objects | select(.automerge == true)] == ([.packageRules[] | select(.automerge == true)]))
     and ([.packageRules[] | select(.automerge == true)] | length) == 2' \
   default.json > /dev/null || report "default.json must automerge only the non-major update types and one tjentic publisher pins group, which matches only tjentic git pins"
