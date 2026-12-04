@@ -309,6 +309,12 @@ mv "$case_dir/default.tmp" "$case_dir/default.json"
 run_check
 assert "a preset that puts digest updates in the automerging group fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
+new_case preset_digest_in_automerging_group
+jq '.packageRules += [{matchUpdateTypes: ["digest"], groupName: "non-major dependencies"}]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset with another rule that puts digest updates in the automerging group fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
 new_case preset_pins_stay
 jq '(.packageRules[] | select(.groupName == "tjentic publisher pins")) |= del(.automerge)' "$case_dir/default.json" > "$case_dir/default.tmp"
 mv "$case_dir/default.tmp" "$case_dir/default.json"

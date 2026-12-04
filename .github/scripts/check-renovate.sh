@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Fail when Renovate does not keep the organization's repositories current. That is when:
 #   - default.json automerges a major update or a digest update outside the tjentic pins, or stops enabling the Dependency Dashboard;
+#   - default.json delays a release from outside the tjentic organization by anything but 3 days, or delays a tjentic pin;
 #   - a repository has its own Renovate config that extends anything but the preset, turns automerge on or off, sets a
 #     release delay option or turns the dashboard off;
 #   - a repository has no open Dependency Dashboard issue from Renovate, which is how a repository the app
@@ -139,7 +140,8 @@ jq -e '[.packageRules[] | select(.groupName == "tjentic publisher pins")] as $pi
 # which the pin rule groups later, keep their own group and neither automerging group takes a digest.
 jq -e '[.packageRules[] | .groupName] as $groups
   | [.packageRules[] | select(.groupName == "digest updates")] as $digests
-  | ($digests | length) == 1 and ($digests[0] | del(.description)) == {matchUpdateTypes: ["digest"], groupName: "digest updates"}
+  | ([.packageRules[] | select(.groupName == "non-major dependencies" or .groupName == "tjentic publisher pins")] | length) == 2
+    and ($digests | length) == 1 and ($digests[0] | del(.description)) == {matchUpdateTypes: ["digest"], groupName: "digest updates"}
     and ($groups | index("digest updates")) < ($groups | index("tjentic publisher pins"))' \
   default.json > /dev/null || report "default.json must group digest updates in one rule, before the tjentic publisher pins rule, with no automerge"
 # Nothing below the top level may switch automerge off again, which would stop those updates merging.

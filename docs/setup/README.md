@@ -30,7 +30,8 @@ a change to the file, then wait a minute.
   of anything but a `tjentic` pin, a third-party git pin and lock file maintenance wait for a review by design. If a pull request that should merge itself waits, check whether
   the repository now has a branch ruleset or required review. Renovate merges as the app, so such a rule needs the app
   as a bypass actor. A release from outside the organization also waits three days, with no pull request yet: the update is listed as
-  pending on the Dependency Dashboard until then.
+  pending on the Dependency Dashboard until then. Renovate also merges only a branch whose checks pass, so a
+  repository with no workflow on pull requests never sees one merge itself.
 
 ## Check the repositories
 
