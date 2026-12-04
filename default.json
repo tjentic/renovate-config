@@ -61,8 +61,22 @@
   ],
   "packageRules": [
     {
-      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
-      "groupName": "non-major dependencies"
+      "description": "Minor, patch, pin and pinDigest updates merge themselves once the checks pass, except a git pin, whose moving head could carry unreviewed code. A major update waits for a person or agent",
+      "matchDatasources": ["!git-refs"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest"],
+      "groupName": "non-major dependencies",
+      "automerge": true
+    },
+    {
+      "description": "A digest update of anything but a tjentic pin, such as a moved tag or a third-party git pin, waits for a review, so it gets its own group and holds nothing else back",
+      "matchUpdateTypes": ["digest"],
+      "groupName": "digest updates"
+    },
+    {
+      "description": "A release outside the tjentic organization waits three days, so a bad or malicious one is usually pulled before it lands. tjentic pins have no delay",
+      "matchPackageNames": ["!tjentic/**", "!https://github.com/tjentic/**"],
+      "minimumReleaseAge": "3 days",
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
       "description": "Every tjentic pin, of a plugin, action, reusable workflow or tool, moves together whenever its repository's head changes",

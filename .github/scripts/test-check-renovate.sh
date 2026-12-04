@@ -208,10 +208,118 @@ run_check
 assert "a preset that automerges every update fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
 new_case preset_automerges_other_group
-jq '.packageRules[0].automerge = true' "$case_dir/default.json" > "$case_dir/default.tmp"
+jq '.packageRules += [{matchPackageNames: ["**"], automerge: true}]' "$case_dir/default.json" > "$case_dir/default.tmp"
 mv "$case_dir/default.tmp" "$case_dir/default.json"
 run_check
-assert "a preset that automerges a group besides the pins fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+assert "a preset that automerges a rule besides the non-major updates and the pins fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_automerges_major
+jq '.packageRules[0].matchUpdateTypes += ["major"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that automerges major updates fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_non_major_stay
+jq 'del(.packageRules[0].automerge)' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that stops automerging non-major updates fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_no_release_age
+jq 'del(.packageRules[2].minimumReleaseAge)' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that stops delaying outside releases fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_release_age_for_pins
+jq '.minimumReleaseAge = "3 days"' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that delays every release, tjentic pins included, fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_release_age_narrowed
+jq '.packageRules[2].matchUpdateTypes = ["major"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that narrows the release delay with another matcher fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_release_age_optional
+jq '.internalChecksFilter = "none"' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that filters out the release delay fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_release_age
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config"], "packageRules": [{"matchPackageNames": ["**"], "minimumReleaseAge": null}]}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository config that removes the release delay fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case org_config_release_age
+jq '.minimumReleaseAge = null' "$case_dir/org-inherited-config.json" > "$case_dir/org.tmp"
+mv "$case_dir/org.tmp" "$case_dir/org-inherited-config.json"
+run_check
+assert "an org default config that removes the release delay fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_non_major_narrowed
+jq '.packageRules[0].matchPackageNames = ["nothing"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that narrows the non-major automerge rule fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_automerge_outside_rules
+jq '.lockFileMaintenance += {automerge: true, matchUpdateTypes: ["patch"]}' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that automerges lock file maintenance under a non-major matcher fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_internal_checks
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config"], "internalChecksAsSuccess": true}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository config that counts internal checks as success fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_stability_days
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config"], "stabilityDays": 0}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository config that sets stabilityDays fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_automerges_third_party_digest
+jq '.packageRules[0].matchUpdateTypes += ["digest"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that automerges digest updates of anything but tjentic pins fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_digest_after_pins
+jq '.packageRules |= (map(select(.groupName == "digest updates")) as $digest | map(select(.groupName != "digest updates")) + $digest)' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that groups digest updates after the pin rule fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_digest_group_renamed
+jq '(.packageRules[] | select(.groupName == "digest updates") | .groupName) = "non-major dependencies"' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that puts digest updates in the automerging group fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_digest_in_automerging_group
+jq '.packageRules += [{matchUpdateTypes: ["digest"], groupName: "non-major dependencies"}]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset with another rule that puts digest updates in the automerging group fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_other_digest_group
+jq '.packageRules += [{matchUpdateTypes: ["digest"], groupName: "other digests"}]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset with a later group for digest updates fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
 new_case preset_pins_stay
 jq '(.packageRules[] | select(.groupName == "tjentic publisher pins")) |= del(.automerge)' "$case_dir/default.json" > "$case_dir/default.tmp"

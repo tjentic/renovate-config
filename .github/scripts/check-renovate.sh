@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Fail when Renovate does not keep the organization's repositories current. That is when:
-#   - default.json automerges anything but the tjentic publisher pins, or stops enabling the Dependency Dashboard;
-#   - a repository has its own Renovate config that extends anything but the preset, turns automerge on or off or turns the
-#     dashboard off;
+#   - default.json automerges a major update or a digest update outside the tjentic pins, or stops enabling the Dependency Dashboard;
+#   - default.json delays a release from outside the tjentic organization by anything but 3 days, or delays a tjentic pin;
+#   - a repository has its own Renovate config that extends anything but the preset, turns automerge on or off, sets a
+#     release delay option or turns the dashboard off;
 #   - a repository has no open Dependency Dashboard issue from Renovate, which is how a repository the app
 #     does not cover shows up, a day after it is added;
 #   - the Renovate app is installed on selected repositories instead of all of them.
@@ -44,7 +45,7 @@ enables_automerge() {
 # merge setting anywhere, or an `extends` below the top level, whose preset this check does not inspect.
 changes_merging() {
   jq -e '. as $top
-    | [.. | objects | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy", "automergeSchedule", "ignoreTests", "requiredStatusChecks"))]
+    | [.. | objects | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy", "automergeSchedule", "ignoreTests", "requiredStatusChecks", "minimumReleaseAge", "minimumReleaseAgeBehaviour", "internalChecksFilter", "internalChecksAsSuccess", "stabilityDays"))]
       + [.. | objects | select(has("extends") and (. != $top)) | "extends"]
     | length > 0' > /dev/null
 }
@@ -76,7 +77,7 @@ check_config() { # <source> <config JSON>
     report "$source enables or configures automerge, which could let an update merge without a review"
   fi
   if changes_merging <<< "$config"; then
-    report "$source sets a merge option or a nested preset, which could let an update merge without a review"
+    report "$source sets a merge option, a release delay option or a nested preset, which could let an update merge without a review or a wait"
   fi
   if disables_dashboard <<< "$config"; then
     report "$source turns off the ${dashboard_title}, which is how this check sees that Renovate covers the repository"
@@ -122,26 +123,50 @@ check_installation() {
   fi
 }
 
-# Only the pin group automerges: the ruleset lets Renovate past the required `review` status, so any other
-# automerged update would merge without a review.
+# Only minor, patch, pin and pinDigest updates and the pin group automerge: a major or other digest update needs a review, and the ruleset lets Renovate past
+# the required `review` status.
 jq -e '.automerge == false' default.json > /dev/null || report "default.json must not automerge updates by default"
-# The one automerging object, anywhere in the file, is the pin rule, and it matches only tjentic git pins.
-jq -e '[.. | objects | select(.automerge == true)] as $automerging
-  | [.packageRules[] | select(.groupName == "tjentic publisher pins")] as $pins
-  | $automerging == $pins and ($pins | length) == 1
-    and ($pins | all(.matchDatasources == ["git-refs"] and .matchPackageNames == ["https://github.com/tjentic/**"]))' \
-  default.json > /dev/null || report "default.json must automerge only one tjentic publisher pins group, which matches only tjentic git pins"
-# Nothing below the top level may switch automerge off again, which would stop the pins merging.
+# Every automerging object, anywhere in the file, is a direct package rule: the non-major rule, which has exactly these
+# keys so no matcher narrows it, or the pin rule, which matches only tjentic git pins. Each is there once.
+jq -e '[.packageRules[] | select(.groupName == "tjentic publisher pins")] as $pins
+  | [.packageRules[] | select(.automerge == true and .groupName == "non-major dependencies")] as $rules
+  | ($pins | length) == 1 and ($pins[0].automerge == true)
+    and ($pins | all(.matchDatasources == ["git-refs"] and .matchPackageNames == ["https://github.com/tjentic/**"]))
+    and ($rules | length) == 1 and ($rules[0] | del(.description)) == {matchDatasources: ["!git-refs"], matchUpdateTypes: ["minor", "patch", "pin", "pinDigest"], groupName: "non-major dependencies", automerge: true}
+    and ([.. | objects | select(.automerge == true)] == ([.packageRules[] | select(.automerge == true)]))
+    and ([.packageRules[] | select(.automerge == true)] | length) == 2' \
+  default.json > /dev/null || report "default.json must automerge only the non-major update types and one tjentic publisher pins group, which matches only tjentic git pins"
+# The review-only digest group is one rule with exactly these keys and comes before the pin rule, so the tjentic pins,
+# which the pin rule groups later, keep their own group and neither automerging group takes a digest.
+jq -e '[.packageRules[] | .groupName] as $groups
+  | [.packageRules[] | select(.groupName == "digest updates")] as $digests
+  | ([.packageRules[] | select(.groupName == "non-major dependencies" or .groupName == "tjentic publisher pins")] | length) == 2
+    and ([.packageRules[] | select(has("groupName"))] | length) == 3
+    and ($digests | length) == 1 and ($digests[0] | del(.description)) == {matchUpdateTypes: ["digest"], groupName: "digest updates"}
+    and ($groups | index("digest updates")) < ($groups | index("tjentic publisher pins"))' \
+  default.json > /dev/null || report "default.json must group digest updates in one rule, before the tjentic publisher pins rule, with no automerge"
+# Nothing below the top level may switch automerge off again, which would stop those updates merging.
 jq -e '[.packageRules[], .lockFileMaintenance] | all(.automerge != false)' default.json > /dev/null \
   || report "default.json must not turn automerge off inside a rule"
+# A release from outside the tjentic organization waits, and a tjentic pin does not. The one delay rule has exactly these
+# keys, so no matcher narrows it, and nothing else in the file skips or loosens the wait.
+jq -e '[.packageRules[] | select(has("minimumReleaseAge"))] as $delays
+  | ($delays | length) == 1
+    and ($delays[0] | del(.description)) == {
+      matchPackageNames: ["!tjentic/**", "!https://github.com/tjentic/**"],
+      minimumReleaseAge: "3 days",
+      minimumReleaseAgeBehaviour: "timestamp-optional"
+    }
+    and ([.. | objects | select(has("minimumReleaseAge") or has("minimumReleaseAgeBehaviour") or has("internalChecksFilter") or has("internalChecksAsSuccess") or has("stabilityDays"))] | length) == 1' \
+  default.json > /dev/null || report "default.json must delay every release from outside the tjentic organization by 3 days, in one rule, and no tjentic pin"
 # The org default config extends the preset and can override it, so it must not enable automerge either.
 enables_automerge < org-inherited-config.json && report "org-inherited-config.json enables automerge"
-changes_merging < org-inherited-config.json && report "org-inherited-config.json sets a merge option or a nested preset"
+changes_merging < org-inherited-config.json && report "org-inherited-config.json sets a merge option, a release delay option or a nested preset"
 jq -e --arg preset "$preset" '.extends == [$preset]' org-inherited-config.json > /dev/null \
   || report "org-inherited-config.json must extend only $preset"
 # The preset's own merge settings are fixed: Renovate merges by pull request, after the checks, through its own API.
 jq -e '. as $top | .platformAutomerge == false and .automergeType == "pr" and .automergeStrategy == "merge-commit"
-  and ([.. | objects | keys[] | select(IN("ignoreTests", "requiredStatusChecks", "automergeSchedule"))] | length == 0)
+  and ([.. | objects | keys[] | select(IN("ignoreTests", "requiredStatusChecks", "automergeSchedule", "internalChecksAsSuccess", "stabilityDays"))] | length == 0)
   and ([.. | objects | select(. != $top) | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy"))] | length == 0)
   and ([.. | objects | select(. != $top) | select(has("extends"))] | length == 0)
   and (.extends == ["config:recommended", "helpers:pinGitHubActionDigests"])' \
