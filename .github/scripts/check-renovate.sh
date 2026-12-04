@@ -141,6 +141,7 @@ jq -e '[.packageRules[] | select(.groupName == "tjentic publisher pins")] as $pi
 jq -e '[.packageRules[] | .groupName] as $groups
   | [.packageRules[] | select(.groupName == "digest updates")] as $digests
   | ([.packageRules[] | select(.groupName == "non-major dependencies" or .groupName == "tjentic publisher pins")] | length) == 2
+    and ([.packageRules[] | select(has("groupName"))] | length) == 3
     and ($digests | length) == 1 and ($digests[0] | del(.description)) == {matchUpdateTypes: ["digest"], groupName: "digest updates"}
     and ($groups | index("digest updates")) < ($groups | index("tjentic publisher pins"))' \
   default.json > /dev/null || report "default.json must group digest updates in one rule, before the tjentic publisher pins rule, with no automerge"

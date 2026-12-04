@@ -40,7 +40,8 @@ flowchart TB
   first. A first pin to a digest merges, because it fixes the version already in use.
 - Waits three days after a release from outside the `tjentic` organization (`minimumReleaseAge`), so a bad or
   malicious release is usually pulled before it lands. A `tjentic` pin has no delay (the rule exempts packages named `tjentic/…` or `https://github.com/tjentic/…`), and a security fix is exempt,
-  because Renovate's vulnerability alerts clear the delay. A source that publishes no release time, such as a Docker
+  because Renovate's vulnerability alerts clear the delay, in a repository whose dependency graph and Dependabot
+  alerts are on. A source that publishes no release time, such as a Docker
   tag, is not delayed (`timestamp-optional`): required timestamps would hold those updates
   back for good, which a dry run showed for a Docker tag. A 0.x minor release counts as minor, so it merges too, once
   the checks pass. The delay covers only the updates Renovate proposes, not a transitive version a package manager
