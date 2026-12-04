@@ -61,10 +61,13 @@
   ],
   "packageRules": [
     {
-      "description": "Non-major updates merge themselves once the checks pass, except a third-party git pin, whose moving head could carry unreviewed code. A major update waits for a person or agent",
-      "matchDatasources": ["!git-refs"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
-      "groupName": "non-major dependencies",
+      "groupName": "non-major dependencies"
+    },
+    {
+      "description": "Minor, patch, pin and pinDigest updates merge themselves once the checks pass, except a git pin, whose moving head could carry unreviewed code. A digest update of anything but a tjentic pin, such as a moved tag, and a major update wait for a person or agent",
+      "matchDatasources": ["!git-refs"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest"],
       "automerge": true
     },
     {

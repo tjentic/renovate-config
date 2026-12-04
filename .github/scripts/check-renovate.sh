@@ -127,12 +127,11 @@ check_installation() {
 jq -e '.automerge == false' default.json > /dev/null || report "default.json must not automerge updates by default"
 # Every automerging object, anywhere in the file, is a direct package rule: the non-major rule, which has exactly these
 # keys so no matcher narrows it, or the pin rule, which matches only tjentic git pins. Each is there once.
-jq -e '["minor", "patch", "digest", "pin", "pinDigest"] as $nonmajor
-  | [.packageRules[] | select(.groupName == "tjentic publisher pins")] as $pins
-  | [.packageRules[] | select(.automerge == true and .groupName == "non-major dependencies")] as $rules
+jq -e '[.packageRules[] | select(.groupName == "tjentic publisher pins")] as $pins
+  | [.packageRules[] | select(.automerge == true and .groupName == null)] as $rules
   | ($pins | length) == 1 and ($pins[0].automerge == true)
     and ($pins | all(.matchDatasources == ["git-refs"] and .matchPackageNames == ["https://github.com/tjentic/**"]))
-    and ($rules | length) == 1 and ($rules[0] | del(.description)) == {matchDatasources: ["!git-refs"], matchUpdateTypes: $nonmajor, groupName: "non-major dependencies", automerge: true}
+    and ($rules | length) == 1 and ($rules[0] | del(.description)) == {matchDatasources: ["!git-refs"], matchUpdateTypes: ["minor", "patch", "pin", "pinDigest"], automerge: true}
     and ([.. | objects | select(.automerge == true)] == ([.packageRules[] | select(.automerge == true)]))
     and ([.packageRules[] | select(.automerge == true)] | length) == 2' \
   default.json > /dev/null || report "default.json must automerge only the non-major update types and one tjentic publisher pins group, which matches only tjentic git pins"
