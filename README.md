@@ -34,10 +34,12 @@ flowchart TB
   Renovate itself (`platformAutomerge: false`), after the checks pass. A major update waits for a person or agent,
   because the repositories' rulesets let Renovate merge without the required `review` status, and only non-major
   updates are meant to use that. GitHub's own auto-merge would wait for a status Renovate never sets.
+- Leaves a third-party git pin, such as a plugin pinned in a marketplace file, to a review: its head moves without a
+  release, so there is nothing to delay and no way to vet the new code.
 - Waits three days after a release from outside the `tjentic` organization (`minimumReleaseAge`), so a bad or
   malicious release is usually pulled before it lands. A `tjentic` pin has no delay, and a security fix is exempt,
   because Renovate's vulnerability alerts clear the delay. A source that publishes no release time, such as a Docker
-  tag or a third-party git pin, is not delayed (`timestamp-optional`): required timestamps would hold those updates
+  tag, is not delayed (`timestamp-optional`): required timestamps would hold those updates
   back for good, which a dry run showed for a Docker tag. A 0.x minor release counts as minor, so it merges too, once
   the checks pass.
 - Moves every plugin pin whose repository is in the `tjentic` organization as one group, at any time. A pin is a

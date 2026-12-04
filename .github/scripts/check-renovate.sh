@@ -132,7 +132,7 @@ jq -e '["minor", "patch", "digest", "pin", "pinDigest"] as $nonmajor
   | [.packageRules[] | select(.automerge == true and .groupName == "non-major dependencies")] as $rules
   | ($pins | length) == 1 and ($pins[0].automerge == true)
     and ($pins | all(.matchDatasources == ["git-refs"] and .matchPackageNames == ["https://github.com/tjentic/**"]))
-    and ($rules | length) == 1 and ($rules[0] | del(.description)) == {matchUpdateTypes: $nonmajor, groupName: "non-major dependencies", automerge: true}
+    and ($rules | length) == 1 and ($rules[0] | del(.description)) == {matchDatasources: ["!git-refs"], matchUpdateTypes: $nonmajor, groupName: "non-major dependencies", automerge: true}
     and ([.. | objects | select(.automerge == true)] == ([.packageRules[] | select(.automerge == true)]))
     and ([.packageRules[] | select(.automerge == true)] | length) == 2' \
   default.json > /dev/null || report "default.json must automerge only the non-major update types and one tjentic publisher pins group, which matches only tjentic git pins"

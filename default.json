@@ -61,7 +61,8 @@
   ],
   "packageRules": [
     {
-      "description": "Non-major updates merge themselves once the checks pass. A major update waits for a person or agent",
+      "description": "Non-major updates merge themselves once the checks pass, except a third-party git pin, whose moving head could carry unreviewed code. A major update waits for a person or agent",
+      "matchDatasources": ["!git-refs"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
       "groupName": "non-major dependencies",
       "automerge": true
