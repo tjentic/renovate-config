@@ -297,6 +297,18 @@ mv "$case_dir/default.tmp" "$case_dir/default.json"
 run_check
 assert "a preset that automerges digest updates of anything but tjentic pins fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
+new_case preset_digest_after_pins
+jq '.packageRules |= (map(select(.groupName == "digest updates")) as $digest | map(select(.groupName != "digest updates")) + $digest)' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that groups digest updates after the pin rule fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_digest_group_renamed
+jq '(.packageRules[] | select(.groupName == "digest updates") | .groupName) = "non-major dependencies"' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that puts digest updates in the automerging group fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
 new_case preset_pins_stay
 jq '(.packageRules[] | select(.groupName == "tjentic publisher pins")) |= del(.automerge)' "$case_dir/default.json" > "$case_dir/default.tmp"
 mv "$case_dir/default.tmp" "$case_dir/default.json"

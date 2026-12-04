@@ -135,6 +135,13 @@ jq -e '[.packageRules[] | select(.groupName == "tjentic publisher pins")] as $pi
     and ([.. | objects | select(.automerge == true)] == ([.packageRules[] | select(.automerge == true)]))
     and ([.packageRules[] | select(.automerge == true)] | length) == 2' \
   default.json > /dev/null || report "default.json must automerge only the non-major update types and one tjentic publisher pins group, which matches only tjentic git pins"
+# The review-only digest group is one rule with exactly these keys and comes before the pin rule, so the tjentic pins,
+# which the pin rule groups later, keep their own group and neither automerging group takes a digest.
+jq -e '[.packageRules[] | .groupName] as $groups
+  | [.packageRules[] | select(.groupName == "digest updates")] as $digests
+  | ($digests | length) == 1 and ($digests[0] | del(.description)) == {matchUpdateTypes: ["digest"], groupName: "digest updates"}
+    and ($groups | index("digest updates")) < ($groups | index("tjentic publisher pins"))' \
+  default.json > /dev/null || report "default.json must group digest updates in one rule, before the tjentic publisher pins rule, with no automerge"
 # Nothing below the top level may switch automerge off again, which would stop those updates merging.
 jq -e '[.packageRules[], .lockFileMaintenance] | all(.automerge != false)' default.json > /dev/null \
   || report "default.json must not turn automerge off inside a rule"
