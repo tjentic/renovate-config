@@ -76,7 +76,7 @@ check_config() { # <source> <config JSON>
     report "$source enables or configures automerge, which could let an update merge without a review"
   fi
   if changes_merging <<< "$config"; then
-    report "$source sets a merge option or a nested preset, which could let an update merge without a review"
+    report "$source sets a merge option, a release delay option or a nested preset, which could let an update merge without a review or a wait"
   fi
   if disables_dashboard <<< "$config"; then
     report "$source turns off the ${dashboard_title}, which is how this check sees that Renovate covers the repository"
@@ -151,7 +151,7 @@ jq -e '[.packageRules[] | select(has("minimumReleaseAge"))] as $delays
   default.json > /dev/null || report "default.json must delay every release from outside the tjentic organization by 3 days, in one rule, and no tjentic pin"
 # The org default config extends the preset and can override it, so it must not enable automerge either.
 enables_automerge < org-inherited-config.json && report "org-inherited-config.json enables automerge"
-changes_merging < org-inherited-config.json && report "org-inherited-config.json sets a merge option or a nested preset"
+changes_merging < org-inherited-config.json && report "org-inherited-config.json sets a merge option, a release delay option or a nested preset"
 jq -e --arg preset "$preset" '.extends == [$preset]' org-inherited-config.json > /dev/null \
   || report "org-inherited-config.json must extend only $preset"
 # The preset's own merge settings are fixed: Renovate merges by pull request, after the checks, through its own API.

@@ -2,7 +2,8 @@
 
 The tjentic organization's shared Renovate configuration. It keeps every repository's plugin pins and other
 dependencies current: Renovate opens each update, and merges every minor, patch, pin and pinDigest update
-itself once the repository's checks pass. Major updates, other digest updates and lock file maintenance wait for a review.
+itself once the repository's checks pass, and the group of `tjentic` pins. Major updates, other digest updates and lock
+file maintenance wait for a review.
 
 ```mermaid
 flowchart TB
@@ -12,7 +13,7 @@ flowchart TB
         Check[daily check]:::inside
     end
     App -->|3 reads the org default| Inherited
-    App -->|4 opens updates, merges the non-major ones| Repos[tjentic repositories]:::outside
+    App -->|4 opens updates, merges the minor, patch, pin and tjentic ones| Repos[tjentic repositories]:::outside
     App -->|5 looks up each publisher head| Publishers[Publisher repositories]:::outside
     Check -->|6 reads each repository's Renovate config and dashboard| Repos
     classDef inside fill:#1F6FEB,stroke:#0B3D91,color:#FFFFFF
@@ -24,9 +25,9 @@ flowchart TB
 | 1 | An org owner installs the hosted Mend Renovate app on the organization. See [set up the app](docs/setup/README.md). |
 | 2 | The org default config makes `default.json` the preset for every repository, with onboarding off and a repository's own config optional. |
 | 3 | The app reads `org-inherited-config.json` from this repository at the start of each run. |
-| 4 | For each repository it opens one pull request per group, then merges it itself once the checks pass, if it is a minor, patch, pin or pinDigest update. Any other waits for a review. |
+| 4 | For each repository it opens one pull request per group, then merges it itself once the checks pass, if it is a minor, patch, pin or pinDigest update or the `tjentic` pin group. Any other waits for a review. |
 | 5 | For a `tjentic` pin, in a marketplace file, a workflow or an `action.yml`, it looks up the head of the pinned repository's default branch. |
-| 6 | A daily workflow, which a pull request here runs without the two organization checks, fails when a repository has no open "Dependency Dashboard" issue from Renovate, when the app is not installed on all repositories, or when a repository's own Renovate config extends anything but the preset turns automerge or the dashboard off, or sets a release delay option. |
+| 6 | A daily workflow, which a pull request here runs without the two organization checks, fails when a repository has no open "Dependency Dashboard" issue from Renovate, when the app is not installed on all repositories, or when a repository's own Renovate config extends anything but the preset, turns automerge on or off, turns the dashboard off or sets a release delay option. |
 
 ## What the preset does
 
@@ -42,7 +43,8 @@ flowchart TB
   because Renovate's vulnerability alerts clear the delay. A source that publishes no release time, such as a Docker
   tag, is not delayed (`timestamp-optional`): required timestamps would hold those updates
   back for good, which a dry run showed for a Docker tag. A 0.x minor release counts as minor, so it merges too, once
-  the checks pass.
+  the checks pass. The delay covers only the updates Renovate proposes, not a transitive version a package manager
+  resolves while it rewrites a lock file: a package manager's own release-age setting would be needed for that.
 - Moves every plugin pin whose repository is in the `tjentic` organization as one group, at any time. A pin is a
   `url`, `git-subdir` or `github` source in a marketplace file, with a full `sha`, such as `agent` in
   `https://github.com/tjentic/agent-standards.git`. The pin follows the head of the repository's default branch.
@@ -52,7 +54,8 @@ flowchart TB
   `git+https://github.com/tjentic/<repository>.git@<sha>`. These repositories publish no tags, so Renovate's own
   GitHub Actions support skips a bare sha as unversioned. A `uses:` pin with a comment, such as `# v1`, is left to
   that support. plugin-template's pins of itself stay put: each move would change its head and call for another.
-- Groups minor, patch and pin updates into one nightly pull request, and digest updates into another, and pins GitHub Actions to digests.
+- Groups minor, patch, pin and pinDigest updates into one nightly pull request and other digest updates into another, and pins
+  GitHub Actions to digests.
 
 A repository needs its own `renovate.json` only for something specific to it. The org default config does not
 reach a repository that has one, so that file must extend `github>tjentic/renovate-config`.

@@ -47,7 +47,7 @@ repository, when:
 - the app's installation is not on **All repositories**. This needs a token that can read the organization's
   installations. The workflow's own token cannot, so it skips this part and says so in its log; run the script with
   an owner's token to include it;
-- a repository's own Renovate config extends anything but `github>tjentic/renovate-config`, turns automerge or the dashboard off, or sets a release delay option.
+- a repository's own Renovate config extends anything but `github>tjentic/renovate-config`, turns automerge on or off, turns the dashboard off or sets a release delay option.
 
 A repository gets two days after it is created before it must have a dashboard, because Renovate needs a run or
 two to open it. Archived repositories and forks are left out, because Renovate does not process them. The workflow
