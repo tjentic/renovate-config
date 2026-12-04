@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fail when Renovate does not keep the organization's repositories current. That is when:
-#   - default.json automerges anything but the tjentic publisher pins, or stops enabling the Dependency Dashboard;
+#   - default.json automerges a major update, or stops enabling the Dependency Dashboard;
 #   - a repository has its own Renovate config that extends anything but the preset, turns automerge on or off or turns the
 #     dashboard off;
 #   - a repository has no open Dependency Dashboard issue from Renovate, which is how a repository the app
@@ -122,18 +122,29 @@ check_installation() {
   fi
 }
 
-# Only the pin group automerges: the ruleset lets Renovate past the required `review` status, so any other
-# automerged update would merge without a review.
+# Only non-major updates and the pin group automerge: a major update needs a review, and the ruleset lets Renovate past
+# the required `review` status.
 jq -e '.automerge == false' default.json > /dev/null || report "default.json must not automerge updates by default"
-# The one automerging object, anywhere in the file, is the pin rule, and it matches only tjentic git pins.
-jq -e '[.. | objects | select(.automerge == true)] as $automerging
+# Every automerging object, anywhere in the file, is a rule for non-major update types or the pin rule, which matches
+# only tjentic git pins. The pin rule is there once.
+jq -e '["minor", "patch", "digest", "pin", "pinDigest"] as $nonmajor
+  | [.. | objects | select(.automerge == true)] as $automerging
   | [.packageRules[] | select(.groupName == "tjentic publisher pins")] as $pins
-  | $automerging == $pins and ($pins | length) == 1
-    and ($pins | all(.matchDatasources == ["git-refs"] and .matchPackageNames == ["https://github.com/tjentic/**"]))' \
-  default.json > /dev/null || report "default.json must automerge only one tjentic publisher pins group, which matches only tjentic git pins"
-# Nothing below the top level may switch automerge off again, which would stop the pins merging.
+  | ($pins | length) == 1 and ($pins[0].automerge == true)
+    and ($pins | all(.matchDatasources == ["git-refs"] and .matchPackageNames == ["https://github.com/tjentic/**"]))
+    and ($automerging | all(. as $rule | ($pins | index($rule) != null)
+      or ((.matchUpdateTypes // []) as $types | ($types | length) > 0 and ($types - $nonmajor | length) == 0)))
+    and ([.packageRules[] | select(.automerge == true and (.matchUpdateTypes // []) == $nonmajor)] | length) == 1' \
+  default.json > /dev/null || report "default.json must automerge only the non-major update types and one tjentic publisher pins group, which matches only tjentic git pins"
+# Nothing below the top level may switch automerge off again, which would stop those updates merging.
 jq -e '[.packageRules[], .lockFileMaintenance] | all(.automerge != false)' default.json > /dev/null \
   || report "default.json must not turn automerge off inside a rule"
+# A release from outside the tjentic organization waits, and a tjentic pin does not.
+jq -e '[.packageRules[] | select(has("minimumReleaseAge"))] as $delays
+  | ($delays | length) == 1 and $delays[0].minimumReleaseAge == "3 days"
+    and $delays[0].matchPackageNames == ["!tjentic/**", "!https://github.com/tjentic/**"]
+    and (has("minimumReleaseAge") | not)' default.json > /dev/null \
+  || report "default.json must delay every release from outside the tjentic organization by 3 days and no tjentic pin"
 # The org default config extends the preset and can override it, so it must not enable automerge either.
 enables_automerge < org-inherited-config.json && report "org-inherited-config.json enables automerge"
 changes_merging < org-inherited-config.json && report "org-inherited-config.json sets a merge option or a nested preset"

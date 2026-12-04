@@ -208,10 +208,34 @@ run_check
 assert "a preset that automerges every update fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
 new_case preset_automerges_other_group
-jq '.packageRules[0].automerge = true' "$case_dir/default.json" > "$case_dir/default.tmp"
+jq '.packageRules += [{matchPackageNames: ["**"], automerge: true}]' "$case_dir/default.json" > "$case_dir/default.tmp"
 mv "$case_dir/default.tmp" "$case_dir/default.json"
 run_check
-assert "a preset that automerges a group besides the pins fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+assert "a preset that automerges a rule besides the non-major updates and the pins fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_automerges_major
+jq '.packageRules[0].matchUpdateTypes += ["major"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that automerges major updates fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_non_major_stay
+jq 'del(.packageRules[0].automerge)' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that stops automerging non-major updates fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_no_release_age
+jq 'del(.packageRules[1].minimumReleaseAge)' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that stops delaying outside releases fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_release_age_for_pins
+jq '.minimumReleaseAge = "3 days"' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that delays every release, tjentic pins included, fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
 new_case preset_pins_stay
 jq '(.packageRules[] | select(.groupName == "tjentic publisher pins")) |= del(.automerge)' "$case_dir/default.json" > "$case_dir/default.tmp"
