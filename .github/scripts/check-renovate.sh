@@ -44,7 +44,7 @@ enables_automerge() {
 # merge setting anywhere, or an `extends` below the top level, whose preset this check does not inspect.
 changes_merging() {
   jq -e '. as $top
-    | [.. | objects | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy", "automergeSchedule", "ignoreTests", "requiredStatusChecks", "minimumReleaseAge", "minimumReleaseAgeBehaviour", "internalChecksFilter"))]
+    | [.. | objects | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy", "automergeSchedule", "ignoreTests", "requiredStatusChecks", "minimumReleaseAge", "minimumReleaseAgeBehaviour", "internalChecksFilter", "internalChecksAsSuccess", "stabilityDays"))]
       + [.. | objects | select(has("extends") and (. != $top)) | "extends"]
     | length > 0' > /dev/null
 }
@@ -125,16 +125,16 @@ check_installation() {
 # Only non-major updates and the pin group automerge: a major update needs a review, and the ruleset lets Renovate past
 # the required `review` status.
 jq -e '.automerge == false' default.json > /dev/null || report "default.json must not automerge updates by default"
-# Every automerging object, anywhere in the file, is a rule for non-major update types or the pin rule, which matches
-# only tjentic git pins. The pin rule is there once.
+# Every automerging object, anywhere in the file, is a direct package rule: the non-major rule, which has exactly these
+# keys so no matcher narrows it, or the pin rule, which matches only tjentic git pins. Each is there once.
 jq -e '["minor", "patch", "digest", "pin", "pinDigest"] as $nonmajor
-  | [.. | objects | select(.automerge == true)] as $automerging
   | [.packageRules[] | select(.groupName == "tjentic publisher pins")] as $pins
+  | [.packageRules[] | select(.automerge == true and .groupName == "non-major dependencies")] as $rules
   | ($pins | length) == 1 and ($pins[0].automerge == true)
     and ($pins | all(.matchDatasources == ["git-refs"] and .matchPackageNames == ["https://github.com/tjentic/**"]))
-    and ($automerging | all(. as $rule | ($pins | index($rule) != null)
-      or ((.matchUpdateTypes // []) as $types | ($types | length) > 0 and ($types - $nonmajor | length) == 0)))
-    and ([.packageRules[] | select(.automerge == true and (.matchUpdateTypes // []) == $nonmajor)] | length) == 1' \
+    and ($rules | length) == 1 and ($rules[0] | del(.description)) == {matchUpdateTypes: $nonmajor, groupName: "non-major dependencies", automerge: true}
+    and ([.. | objects | select(.automerge == true)] == ([.packageRules[] | select(.automerge == true)]))
+    and ([.packageRules[] | select(.automerge == true)] | length) == 2' \
   default.json > /dev/null || report "default.json must automerge only the non-major update types and one tjentic publisher pins group, which matches only tjentic git pins"
 # Nothing below the top level may switch automerge off again, which would stop those updates merging.
 jq -e '[.packageRules[], .lockFileMaintenance] | all(.automerge != false)' default.json > /dev/null \
@@ -146,9 +146,9 @@ jq -e '[.packageRules[] | select(has("minimumReleaseAge"))] as $delays
     and ($delays[0] | del(.description)) == {
       matchPackageNames: ["!tjentic/**", "!https://github.com/tjentic/**"],
       minimumReleaseAge: "3 days",
-      minimumReleaseAgeBehaviour: "timestamp-required"
+      minimumReleaseAgeBehaviour: "timestamp-optional"
     }
-    and ([.. | objects | select(has("minimumReleaseAge") or has("minimumReleaseAgeBehaviour") or has("internalChecksFilter"))] | length) == 1' \
+    and ([.. | objects | select(has("minimumReleaseAge") or has("minimumReleaseAgeBehaviour") or has("internalChecksFilter") or has("internalChecksAsSuccess") or has("stabilityDays"))] | length) == 1' \
   default.json > /dev/null || report "default.json must delay every release from outside the tjentic organization by 3 days, in one rule, and no tjentic pin"
 # The org default config extends the preset and can override it, so it must not enable automerge either.
 enables_automerge < org-inherited-config.json && report "org-inherited-config.json enables automerge"
@@ -157,7 +157,7 @@ jq -e --arg preset "$preset" '.extends == [$preset]' org-inherited-config.json >
   || report "org-inherited-config.json must extend only $preset"
 # The preset's own merge settings are fixed: Renovate merges by pull request, after the checks, through its own API.
 jq -e '. as $top | .platformAutomerge == false and .automergeType == "pr" and .automergeStrategy == "merge-commit"
-  and ([.. | objects | keys[] | select(IN("ignoreTests", "requiredStatusChecks", "automergeSchedule"))] | length == 0)
+  and ([.. | objects | keys[] | select(IN("ignoreTests", "requiredStatusChecks", "automergeSchedule", "internalChecksAsSuccess", "stabilityDays"))] | length == 0)
   and ([.. | objects | select(. != $top) | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy"))] | length == 0)
   and ([.. | objects | select(. != $top) | select(has("extends"))] | length == 0)
   and (.extends == ["config:recommended", "helpers:pinGitHubActionDigests"])' \

@@ -35,8 +35,11 @@ flowchart TB
   because the repositories' rulesets let Renovate merge without the required `review` status, and only non-major
   updates are meant to use that. GitHub's own auto-merge would wait for a status Renovate never sets.
 - Waits three days after a release from outside the `tjentic` organization (`minimumReleaseAge`), so a bad or
-  malicious release is usually pulled before it lands. A `tjentic` pin has no delay. An update with no release timestamp, such as a third-party git pin, stays pending, and
-  a security fix is exempt, because Renovate's vulnerability alerts clear the delay.
+  malicious release is usually pulled before it lands. A `tjentic` pin has no delay, and a security fix is exempt,
+  because Renovate's vulnerability alerts clear the delay. A source that publishes no release time, such as a Docker
+  tag or a third-party git pin, is not delayed (`timestamp-optional`): required timestamps would hold those updates
+  back for good, which a dry run showed for a Docker tag. A 0.x minor release counts as minor, so it merges too, once
+  the checks pass.
 - Moves every plugin pin whose repository is in the `tjentic` organization as one group, at any time. A pin is a
   `url`, `git-subdir` or `github` source in a marketplace file, with a full `sha`, such as `agent` in
   `https://github.com/tjentic/agent-standards.git`. The pin follows the head of the repository's default branch.
@@ -46,7 +49,7 @@ flowchart TB
   `git+https://github.com/tjentic/<repository>.git@<sha>`. These repositories publish no tags, so Renovate's own
   GitHub Actions support skips a bare sha as unversioned. A `uses:` pin with a comment, such as `# v1`, is left to
   that support. plugin-template's pins of itself stay put: each move would change its head and call for another.
-- Groups minor, patch and digest updates into one nightly pull request, and pins GitHub Actions to digests.
+- Groups the other minor, patch and digest updates into one nightly pull request, and pins GitHub Actions to digests.
 
 A repository needs its own `renovate.json` only for something specific to it. The org default config does not
 reach a repository that has one, so that file must extend `github>tjentic/renovate-config`.

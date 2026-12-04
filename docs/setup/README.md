@@ -29,7 +29,8 @@ a change to the file, then wait a minute.
 - A minor, patch, digest or pin pull request merges itself, and so does the pin pull request. A major update, or lock
   file maintenance, waits for a review by design. If a pull request that should merge itself waits, check whether
   the repository now has a branch ruleset or required review. Renovate merges as the app, so such a rule needs the app
-  as a bypass actor.
+  as a bypass actor. A release from outside the organization also waits three days, so its pull request shows a
+  pending `renovate/stability-days` status until then.
 
 ## Check the repositories
 
