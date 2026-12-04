@@ -237,6 +237,32 @@ mv "$case_dir/default.tmp" "$case_dir/default.json"
 run_check
 assert "a preset that delays every release, tjentic pins included, fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
+new_case preset_release_age_narrowed
+jq '.packageRules[1].matchUpdateTypes = ["major"]' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that narrows the release delay with another matcher fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case preset_release_age_optional
+jq '.internalChecksFilter = "none"' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset that filters out the release delay fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case repository_release_age
+add_repository eager 30
+add_issues eager "[$dashboard]"
+echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__eager__git__trees__HEAD"
+echo '{"extends": ["github>tjentic/renovate-config"], "packageRules": [{"matchPackageNames": ["**"], "minimumReleaseAge": null}]}' > "$FIXTURES/repos__tjentic__eager__contents__renovate.json"
+run_check
+assert "a repository config that removes the release delay fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case org_config_release_age
+jq '.minimumReleaseAge = null' "$case_dir/org-inherited-config.json" > "$case_dir/org.tmp"
+mv "$case_dir/org.tmp" "$case_dir/org-inherited-config.json"
+run_check
+assert "an org default config that removes the release delay fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
 new_case preset_pins_stay
 jq '(.packageRules[] | select(.groupName == "tjentic publisher pins")) |= del(.automerge)' "$case_dir/default.json" > "$case_dir/default.tmp"
 mv "$case_dir/default.tmp" "$case_dir/default.json"

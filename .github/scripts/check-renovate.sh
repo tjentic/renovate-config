@@ -44,7 +44,7 @@ enables_automerge() {
 # merge setting anywhere, or an `extends` below the top level, whose preset this check does not inspect.
 changes_merging() {
   jq -e '. as $top
-    | [.. | objects | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy", "automergeSchedule", "ignoreTests", "requiredStatusChecks"))]
+    | [.. | objects | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy", "automergeSchedule", "ignoreTests", "requiredStatusChecks", "minimumReleaseAge", "minimumReleaseAgeBehaviour", "internalChecksFilter"))]
       + [.. | objects | select(has("extends") and (. != $top)) | "extends"]
     | length > 0' > /dev/null
 }
@@ -139,12 +139,17 @@ jq -e '["minor", "patch", "digest", "pin", "pinDigest"] as $nonmajor
 # Nothing below the top level may switch automerge off again, which would stop those updates merging.
 jq -e '[.packageRules[], .lockFileMaintenance] | all(.automerge != false)' default.json > /dev/null \
   || report "default.json must not turn automerge off inside a rule"
-# A release from outside the tjentic organization waits, and a tjentic pin does not.
+# A release from outside the tjentic organization waits, and a tjentic pin does not. The one delay rule has exactly these
+# keys, so no matcher narrows it, and nothing else in the file skips or loosens the wait.
 jq -e '[.packageRules[] | select(has("minimumReleaseAge"))] as $delays
-  | ($delays | length) == 1 and $delays[0].minimumReleaseAge == "3 days"
-    and $delays[0].matchPackageNames == ["!tjentic/**", "!https://github.com/tjentic/**"]
-    and (has("minimumReleaseAge") | not)' default.json > /dev/null \
-  || report "default.json must delay every release from outside the tjentic organization by 3 days and no tjentic pin"
+  | ($delays | length) == 1
+    and ($delays[0] | del(.description)) == {
+      matchPackageNames: ["!tjentic/**", "!https://github.com/tjentic/**"],
+      minimumReleaseAge: "3 days",
+      minimumReleaseAgeBehaviour: "timestamp-required"
+    }
+    and ([.. | objects | select(has("minimumReleaseAge") or has("minimumReleaseAgeBehaviour") or has("internalChecksFilter"))] | length) == 1' \
+  default.json > /dev/null || report "default.json must delay every release from outside the tjentic organization by 3 days, in one rule, and no tjentic pin"
 # The org default config extends the preset and can override it, so it must not enable automerge either.
 enables_automerge < org-inherited-config.json && report "org-inherited-config.json enables automerge"
 changes_merging < org-inherited-config.json && report "org-inherited-config.json sets a merge option or a nested preset"

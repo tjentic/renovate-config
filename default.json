@@ -69,7 +69,8 @@
     {
       "description": "A release outside the tjentic organization waits three days, so a bad or malicious one is usually pulled before it lands. tjentic pins have no delay",
       "matchPackageNames": ["!tjentic/**", "!https://github.com/tjentic/**"],
-      "minimumReleaseAge": "3 days"
+      "minimumReleaseAge": "3 days",
+      "minimumReleaseAgeBehaviour": "timestamp-required"
     },
     {
       "description": "Every tjentic pin, of a plugin, action, reusable workflow or tool, moves together whenever its repository's head changes",
