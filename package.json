@@ -7,7 +7,7 @@
     "validate": "renovate-config-validator --strict --no-global default.json && renovate-config-validator --strict org-inherited-config.json"
   },
   "devDependencies": {
-    "renovate": "45.17.1"
+    "renovate": "45.24.7"
   },
   "engines": { "node": "^24.22.3 || ^26.13.1" }
 }
