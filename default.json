@@ -85,6 +85,12 @@
       "groupName": "tjentic publisher pins",
       "schedule": ["at any time"],
       "automerge": true
+    },
+    {
+      "description": "plugin-template pins itself: each move would change its head and call for another, so its own pins stay put, under either organization",
+      "matchRepositories": ["tjentic/plugin-template", "tommystandards/plugin-template"],
+      "matchPackageNames": ["https://github.com/tjentic/plugin-template.git", "https://github.com/tommystandards/plugin-template.git"],
+      "enabled": false
     }
   ]
 }

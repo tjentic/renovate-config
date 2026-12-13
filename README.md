@@ -52,7 +52,7 @@ flowchart TB
   A source with a `ref` is out of scope: the `sha` would leave the ref behind.
 - Moves, in the same group, every `tjentic` action, reusable workflow or tool pinned by a full sha in
   `.github/workflows/*.yml` or an `action.yml`: `uses: tommystandards/plugin-template@<sha>`, or
-  `git+https://github.com/tommystandards/<repository>.git@<sha>`, from either organization. These repositories publish no tags, so Renovate's own
+  `git+https://github.com/tommystandards/<repository>.git@<sha>`, from either organization. plugin-template's pins of itself stay put: each move would change its head and call for another. These repositories publish no tags, so Renovate's own
   GitHub Actions support skips a bare sha as unversioned. A `uses:` pin with a comment, such as `# v1`, is left to
   that support.
 - Groups minor, patch, pin and pinDigest updates into one nightly pull request and other digest updates into another, and pins
