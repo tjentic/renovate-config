@@ -131,7 +131,7 @@ jq -e '.automerge == false' default.json > /dev/null || report "default.json mus
 jq -e '[.packageRules[] | select(.groupName == "tjentic publisher pins")] as $pins
   | [.packageRules[] | select(.automerge == true and .groupName == "non-major dependencies")] as $rules
   | ($pins | length) == 1 and ($pins[0].automerge == true)
-    and ($pins | all(.matchDatasources == ["git-refs"] and .matchPackageNames == ["https://github.com/tjentic/**"]))
+    and ($pins | all(.matchDatasources == ["git-refs"] and .matchPackageNames == ["https://github.com/tjentic/**", "https://github.com/tommystandards/**"]))
     and ($rules | length) == 1 and ($rules[0] | del(.description)) == {matchDatasources: ["!git-refs"], matchUpdateTypes: ["minor", "patch", "pin", "pinDigest"], groupName: "non-major dependencies", automerge: true}
     and ([.. | objects | select(.automerge == true)] == ([.packageRules[] | select(.automerge == true)]))
     and ([.packageRules[] | select(.automerge == true)] | length) == 2' \
@@ -153,7 +153,7 @@ jq -e '[.packageRules[], .lockFileMaintenance] | all(.automerge != false)' defau
 jq -e '[.packageRules[] | select(has("minimumReleaseAge"))] as $delays
   | ($delays | length) == 1
     and ($delays[0] | del(.description)) == {
-      matchPackageNames: ["!tjentic/**", "!https://github.com/tjentic/**"],
+      matchPackageNames: ["!tjentic/**", "!https://github.com/tjentic/**", "!tommystandards/**", "!https://github.com/tommystandards/**"],
       minimumReleaseAge: "3 days",
       minimumReleaseAgeBehaviour: "timestamp-optional"
     }
