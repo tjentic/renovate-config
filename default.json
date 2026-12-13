@@ -35,26 +35,26 @@
       "versioningTemplate": "git"
     },
     {
-      "description": "tjentic actions and reusable workflows pinned by a bare sha. They publish no tags, so the github-actions manager skips them as unversioned. A pin with a comment is left to that manager",
+      "description": "tjentic and tommystandards actions and reusable workflows pinned by a bare sha. They publish no tags, so the github-actions manager skips them as unversioned. A pin with a comment is left to that manager",
       "customType": "regex",
       "managerFilePatterns": ["/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/", "/(^|/)action\\.ya?ml$/"],
       "matchStrings": [
-        "uses:\\s*[\"']?tjentic/(?<repository>[A-Za-z0-9_.-]+)(?:/[^@\\s\"']+)?@(?<currentDigest>[0-9a-f]{40})[\"']?[ \\t]*(?:\\r?\\n|$)"
+        "uses:\\s*[\"']?(?<owner>tjentic|tommystandards)/(?<repository>[A-Za-z0-9_.-]+)(?:/[^@\\s\"']+)?@(?<currentDigest>[0-9a-f]{40})[\"']?[ \\t]*(?:\\r?\\n|$)"
       ],
-      "depNameTemplate": "tjentic/{{{repository}}}",
-      "packageNameTemplate": "https://github.com/tjentic/{{{repository}}}.git",
+      "depNameTemplate": "{{{owner}}}/{{{repository}}}",
+      "packageNameTemplate": "https://github.com/{{{owner}}}/{{{repository}}}.git",
       "datasourceTemplate": "git-refs",
       "versioningTemplate": "git"
     },
     {
-      "description": "tjentic tools that a workflow or action runs from a git+https URL pinned by sha, such as uv tool run --from",
+      "description": "tjentic and tommystandards tools that a workflow or action runs from a git+https URL pinned by sha, such as uv tool run --from",
       "customType": "regex",
       "managerFilePatterns": ["/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/", "/(^|/)action\\.ya?ml$/"],
       "matchStrings": [
-        "git\\+https://github\\.com/tjentic/(?<repository>[A-Za-z0-9_.-]+?)(?:\\.git)?@(?<currentDigest>[0-9a-f]{40})"
+        "git\\+https://github\\.com/(?<owner>tjentic|tommystandards)/(?<repository>[A-Za-z0-9_.-]+?)(?:\\.git)?@(?<currentDigest>[0-9a-f]{40})"
       ],
-      "depNameTemplate": "tjentic/{{{repository}}}",
-      "packageNameTemplate": "https://github.com/tjentic/{{{repository}}}.git",
+      "depNameTemplate": "{{{owner}}}/{{{repository}}}",
+      "packageNameTemplate": "https://github.com/{{{owner}}}/{{{repository}}}.git",
       "datasourceTemplate": "git-refs",
       "versioningTemplate": "git"
     }
@@ -73,24 +73,18 @@
       "groupName": "digest updates"
     },
     {
-      "description": "A release outside the tjentic organization waits three days, so a bad or malicious one is usually pulled before it lands. tjentic pins have no delay",
-      "matchPackageNames": ["!tjentic/**", "!https://github.com/tjentic/**"],
+      "description": "A release outside the tjentic and tommystandards organizations waits three days, so a bad or malicious one is usually pulled before it lands. Their pins have no delay",
+      "matchPackageNames": ["!tjentic/**", "!https://github.com/tjentic/**", "!tommystandards/**", "!https://github.com/tommystandards/**"],
       "minimumReleaseAge": "3 days",
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
-      "description": "Every tjentic pin, of a plugin, action, reusable workflow or tool, moves together whenever its repository's head changes",
+      "description": "Every tjentic or tommystandards pin, of a plugin, action, reusable workflow or tool, moves together whenever its repository's head changes",
       "matchDatasources": ["git-refs"],
-      "matchPackageNames": ["https://github.com/tjentic/**"],
+      "matchPackageNames": ["https://github.com/tjentic/**", "https://github.com/tommystandards/**"],
       "groupName": "tjentic publisher pins",
       "schedule": ["at any time"],
       "automerge": true
-    },
-    {
-      "description": "plugin-template pins itself: each move would change its head and call for another, so its own pins stay put",
-      "matchRepositories": ["tjentic/plugin-template"],
-      "matchPackageNames": ["https://github.com/tjentic/plugin-template.git"],
-      "enabled": false
     }
   ]
 }
