@@ -26,8 +26,9 @@ a change to the file, then wait a minute.
   and no onboarding pull request.
 - `tjentic/tjentic` gets one pull request, "Update tjentic publisher pins", whenever a publisher's default branch
   moves. Renovate merges it when the checks pass.
-- A minor, patch, pin or pinDigest pull request merges itself, and so does the pin pull request. A major update, a digest update
-  of anything but a `tjentic` pin, a third-party git pin and lock file maintenance wait for a review by design. If a pull request that should merge itself waits, check whether
+- Every pull request merges itself once its checks pass: minor, patch, pin and pinDigest updates, digest and major
+  updates, lock file maintenance and the pin pull request. One whose checks fail waits, and the daily check opens an issue
+  here for it after a day. If a pull request whose checks pass waits, check whether
   the repository now has a branch ruleset or required review. Renovate merges as the app, so such a rule needs the app
   as a bypass actor. A release from outside the organization also waits three days, with no pull request yet: the update is listed as
   pending on the Dependency Dashboard until then. Renovate also merges only a branch whose checks pass, so a
@@ -36,8 +37,8 @@ a change to the file, then wait a minute.
 ## Check the repositories
 
 The `renovate` workflow runs daily, on every change here and on demand. A change here is gated only on what the
-change can affect: the preset and each repository's own Renovate config. The two checks that depend on the state of
-the organization, dashboard coverage and the installation, run on the daily schedule and on demand, so a repository
+change can affect: the preset and each repository's own Renovate config. The checks that depend on the state of
+the organization, dashboard coverage, the installation and stuck pull requests, run on the daily schedule and on demand, so a repository
 the app has not reached yet fails the daily run and does not block a pull request here. It fails, and names each
 repository, when:
 
@@ -48,7 +49,10 @@ repository, when:
 - the app's installation is not on **All repositories**. This needs a token that can read the organization's
   installations. The workflow's own token cannot, so it skips this part and says so in its log; run the script with
   an owner's token to include it;
-- a repository's own Renovate config extends anything but `github>tjentic/renovate-config`, turns automerge on or off, turns the dashboard off or sets a release delay option.
+- a Renovate pull request has been open more than a day. The check opens an issue in this repository for it, titled
+  "Renovate pull request OWNER/REPO#N is stuck", naming the checks that hold it, and closes the issue once the pull
+  request is closed or merged. The scheduled and manual runs need `issues: write`, which the workflow grants;
+- a repository's own Renovate config extends anything but `github>tjentic/renovate-config`, turns automerge on or off, turns the dashboard off, sets a release delay option, holds updates for approval (`dependencyDashboardApproval`, `prCreation`) or a limit (`prConcurrentLimit`, `prHourlyLimit`).
 
 A repository gets two days after it is created before it must have a dashboard, because Renovate needs a run or
 two to open it. Archived repositories and forks are left out, because Renovate does not process them. The workflow
@@ -61,4 +65,4 @@ GH_TOKEN=$(gh auth token) .github/scripts/check-renovate.sh
 gh workflow run renovate.yml -R tjentic/renovate-config
 ```
 
-Set `CHECK_COVERAGE=false` to leave the two organization checks out, as a pull request run does.
+Set `CHECK_COVERAGE=false` to leave the organization checks out, as a pull request run does.

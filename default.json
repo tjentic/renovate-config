@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-  "automerge": false,
+  "automerge": true,
   "dependencyDashboard": { "enabled": true },
   "automergeType": "pr",
   "automergeStrategy": "merge-commit",
@@ -9,7 +9,7 @@
   "rebaseWhen": "behind-base-branch",
   "timezone": "Europe/London",
   "schedule": ["* 0-5 * * *"],
-  "lockFileMaintenance": { "enabled": true },
+  "lockFileMaintenance": { "enabled": true, "automerge": true },
   "customManagers": [
     {
       "description": "Plugin pins in a Claude or Codex marketplace: a url or git-subdir source whose sha pins a Git repository's head",
@@ -61,14 +61,13 @@
   ],
   "packageRules": [
     {
-      "description": "Minor, patch, pin and pinDigest updates merge themselves once the checks pass, except a git pin, whose moving head could carry unreviewed code. A major update waits for a person or agent",
+      "description": "Minor, patch, pin and pinDigest updates share one pull request. Every update, a major one included, merges itself once the checks pass, and one that fails them becomes an issue through the daily check",
       "matchDatasources": ["!git-refs"],
       "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest"],
-      "groupName": "non-major dependencies",
-      "automerge": true
+      "groupName": "non-major dependencies"
     },
     {
-      "description": "A digest update of anything but a tjentic pin, such as a moved tag or a third-party git pin, waits for a review, so it gets its own group and holds nothing else back",
+      "description": "A digest update of anything but a tjentic pin, such as a moved tag or a third-party git pin, gets its own group, so one that fails the checks holds nothing else back",
       "matchUpdateTypes": ["digest"],
       "groupName": "digest updates"
     },
@@ -83,8 +82,7 @@
       "matchDatasources": ["git-refs"],
       "matchPackageNames": ["https://github.com/tjentic/**", "https://github.com/tommystandards/**"],
       "groupName": "tjentic publisher pins",
-      "schedule": ["at any time"],
-      "automerge": true
+      "schedule": ["at any time"]
     },
     {
       "description": "plugin-template pins itself: each move would change its head and call for another, so its own pins stay put, under either organization",
