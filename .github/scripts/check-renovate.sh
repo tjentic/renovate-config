@@ -227,11 +227,11 @@ jq -e '.automerge == true' default.json > /dev/null || report "default.json must
 jq -e '.lockFileMaintenance.enabled == true and .lockFileMaintenance.automerge == true' default.json > /dev/null \
   || report "default.json must enable lock file maintenance and automerge it"
 disables_automerge < default.json && report "default.json must not turn automerge off inside a rule"
-# A rule that switches updates off holds them as surely as one that stops their merge. Only plugin-template's own pins are off, under either organization.
+# A rule that switches updates off holds them as surely as one that stops their merge. Only plugin-template's own pins are off.
 jq -e '[.. | objects | select(.enabled == false)] as $off
   | ($off | length) == 1 and ($off[0] | del(.description)) == {
-      matchRepositories: ["tjentic/plugin-template", "tommystandards/plugin-template"],
-      matchPackageNames: ["https://github.com/tjentic/plugin-template.git", "https://github.com/tommystandards/plugin-template.git"],
+      matchRepositories: ["tommystandards/plugin-template"],
+      matchPackageNames: ["https://github.com/tommystandards/plugin-template.git"],
       enabled: false
     }' default.json > /dev/null \
   || report "default.json must not switch updates off, except plugin-template's own pins"
