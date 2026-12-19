@@ -51,7 +51,7 @@ flowchart TB
   resolves while it rewrites a lock file: a package manager's own release-age setting would be needed for that.
 - Moves every plugin pin whose repository is in the `tjentic` or `tommystandards` organization as one group, the `tjentic` pins below, at any time. A pin is a
   `url`, `git-subdir` or `github` source in a marketplace file, with a full `sha`, such as `agent` in
-  `https://github.com/tjentic/agent-standards.git`. The pin follows the head of the repository's default branch.
+  `https://github.com/tommystandards/agent.git`. The pin follows the head of the repository's default branch.
   A source with a `ref` is out of scope: the `sha` would leave the ref behind.
 - Moves, in the same group, every `tjentic` action, reusable workflow or tool pinned by a full sha in
   `.github/workflows/*.yml` or an `action.yml`: `uses: tommystandards/plugin-template@<sha>`, or
