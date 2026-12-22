@@ -33,8 +33,8 @@ installations_url="https://github.com/organizations/${organization}/settings/ins
 grace_days=2
 check_coverage=${CHECK_COVERAGE:-true}
 issue_repository=${ISSUE_REPOSITORY:-}
-# The owner's rule: no Renovate pull request stays open a day without an issue saying why. A healthy one merges in
-# the night window after its checks pass, so one that passes the day because a sibling's merge made it rebase and
+# The owner's rule: no Renovate pull request stays open a day without an issue saying why. A healthy one merges as
+# soon as its required checks pass, so one that passes the day because a sibling's merge made it rebase and
 # test again gets an issue that closes itself once it merges.
 stuck_after_days=1
 stuck_title_pattern='^Renovate pull request .+#[0-9]+ is stuck$'
@@ -266,10 +266,10 @@ jq -e '[.packageRules[] | select(has("minimumReleaseAge"))] as $delays
       minimumReleaseAge: "3 days",
       minimumReleaseAgeBehaviour: "timestamp-optional"
     }
-    and .minimumReleaseAge == "0 days"
-    and .vulnerabilityAlerts == {minimumReleaseAge: "0 days"}
-    and ([.. | objects | keys[] | select(IN("minimumReleaseAge", "minimumReleaseAgeBehaviour", "internalChecksFilter", "internalChecksAsSuccess", "stabilityDays"))] | length) == 5' \
-  default.json > /dev/null || report "default.json must delay every release from outside the tjentic organization by 3 days, in one rule, and no tjentic pin, and wait 0 days otherwise, security fixes included"
+    and .minimumReleaseAge == "1 second" and .minimumReleaseAgeBehaviour == "timestamp-optional"
+    and .vulnerabilityAlerts == {minimumReleaseAge: "1 second"}
+    and ([.. | objects | keys[] | select(IN("minimumReleaseAge", "minimumReleaseAgeBehaviour", "internalChecksFilter", "internalChecksAsSuccess", "stabilityDays"))] | length) == 6' \
+  default.json > /dev/null || report "default.json must delay every release from outside the tjentic organization by 3 days, in one rule, and no tjentic pin, and wait 1 second otherwise, which Renovate reads as a wait, unlike 0 days,, security fixes included"
 # The org default config extends the preset and can override it, so it must not enable automerge either.
 disables_automerge < org-inherited-config.json && report "org-inherited-config.json turns automerge off, which would override the preset"
 enables_automerge < org-inherited-config.json && report "org-inherited-config.json enables automerge, which the preset already does"

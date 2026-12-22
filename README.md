@@ -35,12 +35,13 @@ flowchart TB
   patch, pin, pinDigest, digest and major updates, lock file maintenance and the group of `tjentic` pins below.
   Nobody reviews one, because the owner decided that every update merges itself unless a test fails (Tommy,
   2026-12-16). Renovate posts the required `review` status on its own updates, by naming its release-age status
-  `review` with a wait of `0 days` outside the delay below, so GitHub does not wait for another Renovate run. It posts
+  `review` with a wait of `1 second` outside the delay below (Renovate reads `0 days` as no wait and posts nothing), so GitHub does not wait for another Renovate run. It posts
   nothing on a branch someone else has pushed to, which then needs its own review. GitHub waits only for required
   checks, so a repository that wants a gate on an update puts it in a required test. A repository needs "Allow
-  auto-merge" on and a required test as well as `review`; without them an update waits for a later Renovate run, or merges untested. An update is not retested when
-  `main` moved after its checks ran, so a break from combining two updates shows on `main`. A repository that runs no
-  checks on a pull request merges every update untested, since `review` is then its only status.
+  auto-merge" on and a required test as well as `review`; without them an update waits for a later Renovate run, or merges untested. GitHub does not wait for a retest when
+  `main` moves after the checks ran, though Renovate's next run rebases a pull request still open, so a break from
+  combining two updates can show on `main`. A repository whose pull requests run no checks, and whose rules require
+  none, merges every update untested, since `review` is then its only status.
 - Leaves a pull request whose checks fail open, and the daily check opens an issue for it once it has been open a day.
   A fix to the cause, or a rule in the repository's own Renovate config, such as `allowedVersions` for a release a
   dependency does not accept yet, lets it merge. The issue closes itself when the pull request is gone.

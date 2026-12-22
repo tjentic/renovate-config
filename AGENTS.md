@@ -5,7 +5,7 @@ and `org-inherited-config.json` is the org default config that applies it. Read 
 
 - Use no GitHub App of our own and no bot identity. The hosted Mend Renovate app is the only automation identity.
 - Keep GitHub merging each update the moment its checks pass: `platformAutomerge` on, and Renovate posting the required
-  `review` status itself through `statusCheckNames`. Each public repository allows auto-merge and requires its tests, not only `review`, since GitHub merges without
+  `review` status itself through `statusCheckNames`, which needs a wait above zero on every update. Each public repository allows auto-merge and requires its tests, not only `review`, since GitHub merges without
   waiting for a check it does not require. Here `main` requires `Renovate automerge`, `Renovate config validator`,
   `Check script tests` and `review`.
   Source: Tommy, 2026-12-22.

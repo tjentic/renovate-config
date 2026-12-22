@@ -700,6 +700,12 @@ for setting in statusCheckNames statusCheckWhen; do
   assert "a repository config that sets $setting fails" "$([ "$status" -ne 0 ] && contains 'tjentic/quiet' && echo 0 || echo 1)"
 done
 
+new_case preset_zero_wait
+jq '.minimumReleaseAge = "0 days"' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset with a zero wait, which Renovate drops, fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
 # The workflow is what picks the mode, so it must turn coverage on for the schedule and a manual run only.
 coverage_line=$(grep 'CHECK_COVERAGE:' "$repository_root/.github/workflows/renovate.yml" || true)
 assert "the workflow checks coverage on a schedule and a manual run only" \
