@@ -138,10 +138,10 @@ check_auto_merge() { # <repository> <created within the grace period> <fork> <pr
   elif [ "$allowed" != true ]; then
     report "${1} does not allow auto-merge. Turn on \"Allow auto-merge\" in its settings"
   fi
-  if ! required=$(gh api "repos/${1}/rules/branches/${5}" \
-    --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | select(.context != "review")] | length' 2> /dev/null); then
+  if ! required=$(gh api --paginate "repos/${1}/rules/branches/${5}" \
+    --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | select(.context != "review") | .context' 2> /dev/null); then
     report "${1}'s rules for ${5} could not be read. Check the token's access"
-  elif [ "$required" = 0 ]; then
+  elif [ -z "$required" ]; then
     report "${1} requires no test on ${5}, so an update can merge untested, or waits for another Renovate run. Require a test in its ruleset"
   fi
 }
@@ -184,7 +184,7 @@ report_stuck() { # <repository> <number> <URL> <head commit>
   stuck_titles+=("$title")
   if [ -n "$issue_repository" ] && [ "$issues_listed" = true ] && ! grep -qxF -- "$title" <<< "$open_stuck_titles"; then
     if ! gh api -X POST "repos/${issue_repository}/issues" -f title="$title" \
-      -f body="${3} was opened by Renovate more than ${stuck_after_days} day ago and has not merged. Holding it: ${why}. Fix the cause, or the pull request, and Renovate merges it once its checks pass. This issue closes itself, from the daily check, once the pull request is closed or merged." \
+      -f body="${3} was opened by Renovate more than ${stuck_after_days} day ago and has not merged. Holding it: ${why}. Fix the cause, or the pull request. It merges once its required checks pass. A commit pushed by hand needs its own \`review\` status, which Renovate does not post. This issue closes itself, from the daily check, once the pull request is closed or merged." \
       --jq '.html_url' > /dev/null; then
       report "Could not open an issue in ${issue_repository} for ${3}. Check that its issues are on and the token can write them"
     fi
@@ -269,7 +269,7 @@ jq -e '[.packageRules[] | select(has("minimumReleaseAge"))] as $delays
     and .minimumReleaseAge == "0 days"
     and .vulnerabilityAlerts == {minimumReleaseAge: "0 days"}
     and ([.. | objects | keys[] | select(IN("minimumReleaseAge", "minimumReleaseAgeBehaviour", "internalChecksFilter", "internalChecksAsSuccess", "stabilityDays"))] | length) == 5' \
-  default.json > /dev/null || report "default.json must delay every release from outside the tjentic organization by 3 days, in one rule, and no tjentic pin"
+  default.json > /dev/null || report "default.json must delay every release from outside the tjentic organization by 3 days, in one rule, and no tjentic pin, and wait 0 days otherwise, security fixes included"
 # The org default config extends the preset and can override it, so it must not enable automerge either.
 disables_automerge < org-inherited-config.json && report "org-inherited-config.json turns automerge off, which would override the preset"
 enables_automerge < org-inherited-config.json && report "org-inherited-config.json enables automerge, which the preset already does"

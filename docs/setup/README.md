@@ -32,7 +32,7 @@ a change to the file, then wait a minute.
   ruleset that requires at least one test besides `review`, which Renovate posts on its own updates. If an update whose checks pass stays
   open, look for a rule that asks for something else, such as an approving review, which GitHub waits for, or a required
   check that does not run on it. A release from outside the organization also waits three days, with no pull request yet: the update is listed as
-  pending on the Dependency Dashboard until then. A repository with no workflow on pull requests waits for a later Renovate run.
+  pending on the Dependency Dashboard until then. A repository with no workflow on pull requests merges every update untested on a later Renovate run, since `review` is then its only status, so give it one.
 
 ## Check the repositories
 

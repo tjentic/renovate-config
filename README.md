@@ -32,19 +32,21 @@ flowchart TB
 ## What the preset does
 
 - Merges every update as soon as its checks pass, through GitHub's auto-merge (`platformAutomerge: true`): minor,
-  patch, pin, pinDigest, digest and major updates, lock file maintenance and the group of `tommystandards` pins below.
+  patch, pin, pinDigest, digest and major updates, lock file maintenance and the group of `tjentic` pins below.
   Nobody reviews one, because the owner decided that every update merges itself unless a test fails (Tommy,
   2026-12-16). Renovate posts the required `review` status on its own updates, by naming its release-age status
   `review` with a wait of `0 days` outside the delay below, so GitHub does not wait for another Renovate run. It posts
   nothing on a branch someone else has pushed to, which then needs its own review. GitHub waits only for required
   checks, so a repository that wants a gate on an update puts it in a required test. A repository needs "Allow
-  auto-merge" on and a required test as well as `review`; without them an update waits for a later Renovate run, or merges untested.
+  auto-merge" on and a required test as well as `review`; without them an update waits for a later Renovate run, or merges untested. An update is not retested when
+  `main` moved after its checks ran, so a break from combining two updates shows on `main`. A repository that runs no
+  checks on a pull request merges every update untested, since `review` is then its only status.
 - Leaves a pull request whose checks fail open, and the daily check opens an issue for it once it has been open a day.
   A fix to the cause, or a rule in the repository's own Renovate config, such as `allowedVersions` for a release a
   dependency does not accept yet, lets it merge. The issue closes itself when the pull request is gone.
 - Waits three days after a release from outside the `tjentic` organization (`minimumReleaseAge`), so a bad or
   malicious release is usually pulled before it lands. Only a source with a release time gets the delay: a third-party git
-  pin or a moved action tag has none, so it merges the night after its checks pass, which is the owner's decision. A `tjentic` pin has no delay (the rule exempts packages named `tjentic/…`, `tommystandards/…` or their `https://github.com/` URLs), and a security fix is exempt,
+  pin or a moved action tag has none, so it merges as soon as its required checks pass, which is the owner's decision. A `tjentic` pin has no delay (the rule exempts packages named `tjentic/…`, `tommystandards/…` or their `https://github.com/` URLs), and a security fix is exempt,
   because Renovate's vulnerability alerts clear the delay, in a repository whose dependency graph and Dependabot
   alerts are on. A source that publishes no release time, such as a Docker
   tag, is not delayed (`timestamp-optional`): required timestamps would hold those updates
