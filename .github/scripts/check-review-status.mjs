@@ -29,7 +29,7 @@ for (const [name, upgrade] of Object.entries(upgrades)) {
     resolved = mergeChildConfig(resolved, config.vulnerabilityAlerts);
   }
   // Release lookup holds an update back by this same answer.
-  if (checkMinimumReleaseAge(resolved, undefined).isPending) {
+  if (checkMinimumReleaseAge(resolved, undefined).isPending !== false) {
     console.error(`Renovate would hold back a ${name} with no release time`);
     process.exitCode = 1;
   }
