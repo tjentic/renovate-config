@@ -4,8 +4,11 @@ The tjentic organization's shared Renovate configuration. `default.json` is the 
 and `org-inherited-config.json` is the org default config that applies it. Read the [README](README.md) first.
 
 - Use no GitHub App of our own and no bot identity. The hosted Mend Renovate app is the only automation identity.
-- Do not set `platformAutomerge`: each ruleset requires `review`, which Renovate bypasses, so GitHub's auto-merge
-  would wait for a status that never comes. Source: Tommy, 2026-12-04.
+- Keep GitHub merging each update the moment its checks pass: `platformAutomerge` on, and Renovate posting the required
+  `review` status itself through `statusCheckNames`. Each public repository allows auto-merge and requires its tests, not only `review`, since GitHub merges without
+  waiting for a check it does not require. Here `main` requires `Renovate automerge`, `Renovate config validator`,
+  `Check script tests` and `review`.
+  Source: Tommy, 2026-12-22.
 - Every Renovate update merges itself once the checks pass, majors, digests and lock file maintenance included, and no
   agent is ever needed unless a test fails. Never add a rule that holds an update for a review: a gate is a test that fails
   the pull request, and the daily check opens an issue for one that stays open a day. Source: Tommy, 2026-12-16.
