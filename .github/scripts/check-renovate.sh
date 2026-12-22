@@ -269,7 +269,7 @@ jq -e '[.packageRules[] | select(has("minimumReleaseAge"))] as $delays
     and .minimumReleaseAge == "1 second" and .minimumReleaseAgeBehaviour == "timestamp-optional"
     and .vulnerabilityAlerts == {minimumReleaseAge: "1 second"}
     and ([.. | objects | keys[] | select(IN("minimumReleaseAge", "minimumReleaseAgeBehaviour", "internalChecksFilter", "internalChecksAsSuccess", "stabilityDays"))] | length) == 6' \
-  default.json > /dev/null || report "default.json must delay every release from outside the tjentic organization by 3 days, in one rule, and no tjentic pin, and wait 1 second otherwise, which Renovate reads as a wait, unlike 0 days,, security fixes included"
+  default.json > /dev/null || report "default.json must delay every release from outside the tjentic organization by 3 days, in one rule, and no tjentic pin, and otherwise wait 1 second with minimumReleaseAgeBehaviour timestamp-optional, security fixes included, since Renovate reads 0 days as no wait"
 # The org default config extends the preset and can override it, so it must not enable automerge either.
 disables_automerge < org-inherited-config.json && report "org-inherited-config.json turns automerge off, which would override the preset"
 enables_automerge < org-inherited-config.json && report "org-inherited-config.json enables automerge, which the preset already does"
