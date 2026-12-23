@@ -41,7 +41,8 @@ flowchart TB
   auto-merge" on and a required test as well as `review`; without them an update waits for a later Renovate run, or merges untested. GitHub does not wait for a retest when
   `main` moves after the checks ran, though Renovate's next run rebases a pull request still open, so a break from
   combining two updates can show on `main`. A repository whose pull requests run no checks, and whose rules require
-  none, merges every update untested, since `review` is then its only status.
+  none, merges every update untested, since `review` is then its only status. A private repository on the free plan cannot use
+  auto-merge: it [asks Renovate to run instead](docs/setup/README.md#a-private-repository).
 - Leaves a pull request whose checks fail open, and the daily check opens an issue for it once it has been open a day.
   A fix to the cause, or a rule in the repository's own Renovate config, such as `allowedVersions` for a release a
   dependency does not accept yet, lets it merge. The issue closes itself when the pull request is gone.
