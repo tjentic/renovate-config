@@ -7,7 +7,7 @@ GitHub App and choosing its repositories is an owner action.
    on your account).
 2. Choose the `tjentic` organization, then **All repositories**, so a new repository is covered at once. If you
    choose selected repositories instead, include `renovate-config`: the app reads the org default config from it.
-   The daily check below fails for any repository the app then misses.
+   The daily check below fails for any public repository the app then misses.
 3. Confirm. The app signs in to the Mend developer portal at <https://developer.mend.io/github/tjentic>, where
    each repository's run log is.
 
@@ -33,6 +33,13 @@ a change to the file, then wait a minute.
   open, look for a rule that asks for something else, such as an approving review, which GitHub waits for, or a required
   check that does not run on it. A release from outside the organization also waits three days, with no pull request yet: the update is listed as
   pending on the Dependency Dashboard until then. A repository whose pull requests run no checks, and whose rules require none, merges every update untested, since `review` is then its only status, so give it a test.
+
+## A private repository
+
+On the free plan a private repository has no auto-merge, so a passing update waits for Renovate's next run. In every
+private repository, new, existing or newly made private,
+[ask Renovate to run when an update passes](https://github.com/tommystandards/github/blob/main/docs/renovate/README.md).
+The daily check cannot see private repositories, so nothing reports one that skipped this.
 
 ## Check the repositories
 
