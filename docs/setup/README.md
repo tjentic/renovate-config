@@ -34,6 +34,12 @@ a change to the file, then wait a minute.
   check that does not run on it. A release from outside the organization also waits three days, with no pull request yet: the update is listed as
   pending on the Dependency Dashboard until then. A repository whose pull requests run no checks, and whose rules require none, merges every update untested, since `review` is then its only status, so give it a test.
 
+## A private repository
+
+On the free plan a private repository has no auto-merge, so a passing update waits for Renovate's next run. When you
+create one, [ask Renovate to run when an update passes](https://github.com/tommystandards/github/blob/main/docs/renovate/README.md).
+The daily check cannot see private repositories, so nothing reports one that skipped this.
+
 ## Check the repositories
 
 The `renovate` workflow runs daily, on every change here and on demand. A change here is gated only on what the
