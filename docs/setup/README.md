@@ -25,14 +25,14 @@ a change to the file, then wait a minute.
 - In <https://developer.mend.io/github/tjentic>, open a repository's latest run. It shows the inherited config
   and no onboarding pull request.
 - `tjentic/tjentic` gets one pull request, "Update tjentic publisher pins", whenever a publisher's default branch
-  moves. Renovate merges it when the checks pass.
-- Every pull request merges itself once its checks pass: minor, patch, pin and pinDigest updates, digest and major
-  updates, lock file maintenance and the pin pull request. One whose checks fail waits, and the daily check opens an issue
-  here for it after a day. If a pull request whose checks pass waits, check whether
-  the repository now has a branch ruleset or required review. Renovate merges as the app, so such a rule needs the app
-  as a bypass actor. A release from outside the organization also waits three days, with no pull request yet: the update is listed as
-  pending on the Dependency Dashboard until then. Renovate also merges only a branch whose checks pass, so a
-  repository with no workflow on pull requests never sees one merge itself.
+  moves. GitHub merges it when the checks pass.
+- Every pull request merges itself once its required checks pass: minor, patch, pin and pinDigest updates, digest and
+  major updates, lock file maintenance and the pin pull request. One whose checks fail waits, and the daily check opens
+  an issue here for it after a day. Each public repository needs "Allow auto-merge" turned on in its settings and a
+  ruleset that requires at least one test besides `review`, which Renovate posts on its own updates. If an update whose checks pass stays
+  open, look for a rule that asks for something else, such as an approving review, which GitHub waits for, or a required
+  check that does not run on it. A release from outside the organization also waits three days, with no pull request yet: the update is listed as
+  pending on the Dependency Dashboard until then. A repository whose pull requests run no checks, and whose rules require none, merges every update untested, since `review` is then its only status, so give it a test.
 
 ## Check the repositories
 
@@ -49,6 +49,7 @@ repository, when:
 - the app's installation is not on **All repositories**. This needs a token that can read the organization's
   installations. The workflow's own token cannot, so it skips this part and says so in its log; run the script with
   an owner's token to include it;
+- a public repository does not allow auto-merge, or requires no test on its default branch;
 - a Renovate pull request has been open more than a day. The check opens an issue in this repository for it, titled
   "Renovate pull request OWNER/REPO#N is stuck", naming the checks that hold it, and closes the issue once the pull
   request is closed or merged. The scheduled and manual runs need `issues: write`, which the workflow grants;

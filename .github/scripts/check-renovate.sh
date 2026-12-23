@@ -7,10 +7,11 @@
 #   - a repository has no open Dependency Dashboard issue from Renovate, which is how a repository the app
 #     does not cover shows up, a day after it is added;
 #   - the Renovate app is installed on selected repositories instead of all of them;
+#   - a public repository does not allow auto-merge, or requires no test on its default branch;
 #   - a Renovate pull request has been open more than a day, which means its checks fail or something else holds it. The
 #     check opens an issue in ISSUE_REPOSITORY, if set, naming the pull request and what holds it, and closes that issue
 #     once the pull request is gone.
-# The last three depend on the state of the organization rather than on a change, so CHECK_COVERAGE=false leaves
+# The last four depend on the state of the organization rather than on a change, so CHECK_COVERAGE=false leaves
 # them out, for a run that gates a change. They run by default.
 # ISSUE_REPOSITORY is for the workflow's own token: the check finds its issues by that token's author, so a run by hand
 # leaves it unset.
@@ -32,8 +33,8 @@ installations_url="https://github.com/organizations/${organization}/settings/ins
 grace_days=2
 check_coverage=${CHECK_COVERAGE:-true}
 issue_repository=${ISSUE_REPOSITORY:-}
-# The owner's rule: no Renovate pull request stays open a day without an issue saying why. A healthy one merges in
-# the night window after its checks pass, so one that passes the day because a sibling's merge made it rebase and
+# The owner's rule: no Renovate pull request stays open a day without an issue saying why. A healthy one merges as
+# soon as its required checks pass, so one that passes the day because a sibling's merge made it rebase and
 # test again gets an issue that closes itself once it merges.
 stuck_after_days=1
 stuck_title_pattern='^Renovate pull request .+#[0-9]+ is stuck$'
@@ -60,7 +61,7 @@ enables_automerge() {
 # nothing is left stuck.
 changes_merging() {
   jq -e '. as $top
-    | [.. | objects | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy", "automergeSchedule", "ignoreTests", "requiredStatusChecks", "minimumReleaseAge", "minimumReleaseAgeBehaviour", "internalChecksFilter", "internalChecksAsSuccess", "stabilityDays", "dependencyDashboardApproval", "prCreation", "prConcurrentLimit", "prHourlyLimit"))]
+    | [.. | objects | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy", "automergeSchedule", "statusCheckNames", "statusCheckWhen", "ignoreTests", "requiredStatusChecks", "minimumReleaseAge", "minimumReleaseAgeBehaviour", "internalChecksFilter", "internalChecksAsSuccess", "stabilityDays", "dependencyDashboardApproval", "prCreation", "prConcurrentLimit", "prHourlyLimit"))]
       + [.. | objects | select(has("extends") and (. != $top)) | "extends"]
     | length > 0' > /dev/null
 }
@@ -124,6 +125,27 @@ check_dashboard() { # <repository> <created within the grace period> <fork> <has
   fi
 }
 
+# GitHub merges an update as soon as its checks pass only where auto-merge is allowed. It waits for required checks
+# only, and Renovate posts `review` itself, so the default branch must require a test as well. A private repository can
+# have neither on the free plan, and Renovate processes neither a fork nor, yet, a new repository.
+check_auto_merge() { # <repository> <created within the grace period> <fork> <private> <default branch>
+  [ "$check_coverage" = true ] && [ "$2" != true ] && [ "$3" != true ] && [ "$4" != true ] || return 0
+  local allowed required
+  # shellcheck disable=SC2016 # $owner and $name are GraphQL variables
+  if ! allowed=$(gh api graphql -f query='query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { autoMergeAllowed } }' \
+    -f owner="${1%/*}" -f name="${1#*/}" --jq '.data.repository.autoMergeAllowed' 2> /dev/null); then
+    report "${1}'s auto-merge setting could not be read. Check the token's access"
+  elif [ "$allowed" != true ]; then
+    report "${1} does not allow auto-merge. Turn on \"Allow auto-merge\" in its settings"
+  fi
+  if ! required=$(gh api --paginate "repos/${1}/rules/branches/${5}" \
+    --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | select(.context != "review") | .context' 2> /dev/null); then
+    report "${1}'s rules for ${5} could not be read. Check the token's access"
+  elif [ -z "$required" ]; then
+    report "${1} requires no test on ${5}, so an update can merge untested, or waits for another Renovate run. Require a test in its ruleset"
+  fi
+}
+
 # Tab-separated number, URL and head commit of each Renovate pull request open longer than stuck_after_days.
 stuck_pulls_in() { # <repository>
   gh api --paginate "repos/${1}/pulls?state=open&per_page=100" \
@@ -162,7 +184,7 @@ report_stuck() { # <repository> <number> <URL> <head commit>
   stuck_titles+=("$title")
   if [ -n "$issue_repository" ] && [ "$issues_listed" = true ] && ! grep -qxF -- "$title" <<< "$open_stuck_titles"; then
     if ! gh api -X POST "repos/${issue_repository}/issues" -f title="$title" \
-      -f body="${3} was opened by Renovate more than ${stuck_after_days} day ago and has not merged. Holding it: ${why}. Fix the cause, or the pull request, and Renovate merges it once its checks pass. This issue closes itself, from the daily check, once the pull request is closed or merged." \
+      -f body="${3} was opened by Renovate more than ${stuck_after_days} day ago and has not merged. Holding it: ${why}. Fix the cause, or the pull request. It merges once its required checks pass. A commit pushed by hand needs its own \`review\` status, which Renovate does not post. This issue closes itself, from the daily check, once the pull request is closed or merged." \
       --jq '.html_url' > /dev/null; then
       report "Could not open an issue in ${issue_repository} for ${3}. Check that its issues are on and the token can write them"
     fi
@@ -244,21 +266,26 @@ jq -e '[.packageRules[] | select(has("minimumReleaseAge"))] as $delays
       minimumReleaseAge: "3 days",
       minimumReleaseAgeBehaviour: "timestamp-optional"
     }
-    and ([.. | objects | select(has("minimumReleaseAge") or has("minimumReleaseAgeBehaviour") or has("internalChecksFilter") or has("internalChecksAsSuccess") or has("stabilityDays"))] | length) == 1' \
-  default.json > /dev/null || report "default.json must delay every release from outside the tjentic organization by 3 days, in one rule, and no tjentic pin"
+    and .minimumReleaseAge == "1 second" and .minimumReleaseAgeBehaviour == "timestamp-optional"
+    and .vulnerabilityAlerts == {minimumReleaseAge: "1 second"}
+    and ([.. | objects | keys[] | select(IN("minimumReleaseAge", "minimumReleaseAgeBehaviour", "internalChecksFilter", "internalChecksAsSuccess", "stabilityDays"))] | length) == 6' \
+  default.json > /dev/null || report "default.json must delay every release from outside the tjentic organization by 3 days, in one rule, and no tjentic pin, and otherwise wait 1 second with minimumReleaseAgeBehaviour timestamp-optional, security fixes included, since Renovate reads 0 days as no wait"
 # The org default config extends the preset and can override it, so it must not enable automerge either.
 disables_automerge < org-inherited-config.json && report "org-inherited-config.json turns automerge off, which would override the preset"
 enables_automerge < org-inherited-config.json && report "org-inherited-config.json enables automerge, which the preset already does"
 changes_merging < org-inherited-config.json && report "org-inherited-config.json sets a merge option, a release delay option or a nested preset"
 jq -e --arg preset "$preset" '.extends == [$preset]' org-inherited-config.json > /dev/null \
   || report "org-inherited-config.json must extend only $preset"
-# The preset's own merge settings are fixed: Renovate merges by pull request, after the checks, through its own API.
-jq -e '. as $top | .platformAutomerge == false and .automergeType == "pr" and .automergeStrategy == "merge-commit"
+# The preset's own merge settings are fixed: GitHub merges each pull request once its required checks pass, and
+# Renovate posts `review` on its own updates so that it can.
+jq -e '. as $top | .platformAutomerge == true and .automergeType == "pr" and .automergeStrategy == "merge-commit"
   and ([.. | objects | keys[] | select(IN("ignoreTests", "requiredStatusChecks", "automergeSchedule", "internalChecksAsSuccess", "stabilityDays", "dependencyDashboardApproval", "prCreation", "prConcurrentLimit", "prHourlyLimit"))] | length == 0)
-  and ([.. | objects | select(. != $top) | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy"))] | length == 0)
+  and ([.. | objects | select(. != $top) | keys[] | select(IN("platformAutomerge", "automergeType", "automergeStrategy", "statusCheckNames", "statusCheckWhen"))] | length == 0)
+  and .statusCheckNames == {minimumReleaseAge: "review"}
+  and (has("statusCheckWhen") | not)
   and ([.. | objects | select(. != $top) | select(has("extends"))] | length == 0)
   and (.extends == ["config:recommended", "helpers:pinGitHubActionDigests"])' \
-  default.json > /dev/null || report "default.json must merge by pull request through Renovate, after the checks, with no merge option in a rule"
+  default.json > /dev/null || report "default.json must merge by pull request with GitHub's auto-merge, after the checks, post \`review\` on every update, with no merge option in a rule"
 jq -e '[.. | objects | (.extends // []) | if type == "string" then [.] else . end | arrays | .[] | select(type == "string" and test("^(default)?:?automerge"; "i"))] | length == 0' \
   default.json > /dev/null || report "default.json must not extend an automerge preset"
 disables_dashboard < default.json && report "default.json turns off the ${dashboard_title}, so every repository would lose it"
@@ -267,7 +294,7 @@ jq -e '.dependencyDashboard.enabled == true' default.json > /dev/null || report 
 
 # Archived repositories are left out: Renovate does not open pull requests in a read-only repository.
 listing=$(gh api --paginate "orgs/${organization}/repos?per_page=100" \
-  --jq ".[] | select(.archived | not) | [.full_name, ((.created_at | fromdateiso8601) > now - ${grace_days} * 86400), .fork, .has_issues] | @tsv")
+  --jq ".[] | select(.archived | not) | [.full_name, ((.created_at | fromdateiso8601) > now - ${grace_days} * 86400), .fork, .has_issues, (.private // false), (.default_branch // \"main\")] | @tsv")
 repositories=()
 [ -z "$listing" ] || mapfile -t repositories <<< "$listing"
 count=0
@@ -284,10 +311,11 @@ if [ -n "$issue_repository" ] && [ "$check_coverage" = true ]; then
 fi
 open_stuck_titles=$(cut -f2- <<< "$open_stuck_issues")
 for row in "${repositories[@]}"; do
-  IFS=$'\t' read -r repository recent fork has_issues <<< "$row"
+  IFS=$'\t' read -r repository recent fork has_issues private default_branch <<< "$row"
   count=$((count + 1))
   check_dashboard "$repository" "$recent" "$fork" "$has_issues"
   check_pulls "$repository"
+  check_auto_merge "$repository" "$recent" "$fork" "$private" "$default_branch"
   # An empty repository has no tree: gh api exits non-zero with HTTP 409 and the loop moves on.
   files=$(gh api "repos/${repository}/git/trees/HEAD?recursive=1" \
     --jq '.tree[] | select(.type == "blob") | .path' 2> /dev/null || true)

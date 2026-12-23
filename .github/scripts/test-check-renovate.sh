@@ -18,18 +18,20 @@ cat > "$scratch/bin/gh" << 'FAKE'
 #!/usr/bin/env bash
 [ "$1" = api ] || exit 2
 shift
-endpoint='' filter='.' method=GET fields=''
+endpoint='' filter='.' method=GET fields='' name=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --jq) filter=$2; shift ;;
     -H) shift ;;
     -X) method=$2; shift ;;
-    -f) fields="$fields $2"; shift ;;
+    -f) fields="$fields $2"; [[ $2 != name=* ]] || name=${2#name=}; shift ;;
     --*) ;;
     *) endpoint=$1 ;;
   esac
   shift
 done
+# A GraphQL query is a read, served from graphql__<repository name>.
+[ "$endpoint" != graphql ] || endpoint="graphql__$name"
 if [ "$method" != GET ]; then
   echo "$method $endpoint$fields" >> "$FIXTURES/writes"
   [ -z "${FAIL_WRITES:-}" ] || { echo "gh: Forbidden (HTTP 403)" >&2; exit 1; }
@@ -73,6 +75,15 @@ add_repository() { # <name> <days since created> [archived] [fork] [has_issues]
     "$FIXTURES/orgs__tjentic__repos" > "$FIXTURES/repos.tmp"
   mv "$FIXTURES/repos.tmp" "$FIXTURES/orgs__tjentic__repos"
   echo '[]' > "$FIXTURES/repos__tjentic__$1__pulls"
+  echo '{"data": {"repository": {"autoMergeAllowed": true}}}' > "$FIXTURES/graphql__$1"
+  required_checks "$1" test review
+}
+
+required_checks() { # <repository> <context>...
+  local repository=$1
+  shift
+  jq -n '[{type: "required_status_checks", parameters: {required_status_checks: [$ARGS.positional[] | {context: .}]}}]' \
+    --args "$@" > "$FIXTURES/repos__tjentic__${repository}__rules__branches__main"
 }
 
 add_issues() { # <name> <issues JSON array>
@@ -96,6 +107,7 @@ add_statuses() { # <repository> <sha> <statuses JSON array>
   jq -n --argjson statuses "$3" '{statuses: $statuses}' > "$FIXTURES/repos__tjentic__$1__commits__$2__status"
 }
 
+status_case=0
 dashboard='{"number": 1, "title": "Dependency Dashboard", "user": {"login": "renovate[bot]"}}'
 
 run_check() { # sets $output and $status; CHECK_COVERAGE comes from the caller's environment
@@ -625,12 +637,86 @@ mv "$case_dir/default.tmp" "$case_dir/default.json"
 run_check
 assert "a preset that turns the dashboard off fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
 
+new_case auto_merge_off
+add_repository slow 30
+add_issues slow "[$dashboard]"
+echo '{"data": {"repository": {"autoMergeAllowed": false}}}' > "$FIXTURES/graphql__slow"
+run_check
+assert "a repository that does not allow auto-merge fails" "$([ "$status" -ne 0 ] && contains 'tjentic/slow does not allow auto-merge' && echo 0 || echo 1)"
+CHECK_COVERAGE=false run_check
+assert "a run that gates a change ignores the repository's auto-merge setting" "$status"
+
+new_case no_required_test
+add_repository bare 30
+add_issues bare "[$dashboard]"
+required_checks bare review
+run_check
+assert "a repository that requires only review fails" "$([ "$status" -ne 0 ] && contains 'tjentic/bare requires no test' && echo 0 || echo 1)"
+echo '[{"type": "pull_request"}]' > "$FIXTURES/repos__tjentic__bare__rules__branches__main"
+run_check
+assert "a repository that requires no check at all fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+new_case unreadable_settings
+add_repository hidden 30
+add_issues hidden "[$dashboard]"
+rm "$FIXTURES/graphql__hidden" "$FIXTURES/repos__tjentic__hidden__rules__branches__main"
+run_check
+assert "a setting that cannot be read fails" "$([ "$status" -ne 0 ] && contains "auto-merge setting could not be read" && contains "rules for main could not be read" && echo 0 || echo 1)"
+
+new_case unprocessed_settings
+add_repository young 1
+add_repository forked 30 false true
+rm "$FIXTURES/graphql__young" "$FIXTURES/graphql__forked"
+run_check
+assert "a new repository and a fork are not held to auto-merge" "$status"
+
+new_case preset_rule_renames_status
+jq '.packageRules[0].statusCheckNames = {minimumReleaseAge: null}' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset rule that stops posting review fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
+# Each of these keeps the release-delay keys as they are, so only the rule on the status can fail it.
+# shellcheck disable=SC2016 # the backticks are literal
+for mutation in \
+  '.statusCheckNames.minimumReleaseAge = "renovate/stability-days"' \
+  '.statusCheckWhen = {mergeConfidence: "never"}' \
+  '.packageRules[0].statusCheckNames = {mergeConfidence: null}' \
+  '.packageRules[0].statusCheckWhen = {mergeConfidence: "never"}'; do
+  new_case "preset_status_$((status_case += 1))"
+  jq "$mutation" "$case_dir/default.json" > "$case_dir/default.tmp"
+  mv "$case_dir/default.tmp" "$case_dir/default.json"
+  run_check
+  assert "a preset with $mutation fails on the review status" "$([ "$status" -ne 0 ] && contains 'post `review` on every update' && echo 0 || echo 1)"
+done
+
+for setting in statusCheckNames statusCheckWhen; do
+  new_case "repository_$setting"
+  add_repository quiet 30
+  add_issues quiet "[$dashboard]"
+  echo '{"tree": [{"type": "blob", "path": "renovate.json"}]}' > "$FIXTURES/repos__tjentic__quiet__git__trees__HEAD"
+  echo '{"extends": ["github>tjentic/renovate-config"], "'"$setting"'": {"mergeConfidence": null}}' > "$FIXTURES/repos__tjentic__quiet__contents__renovate.json"
+  run_check
+  assert "a repository config that sets $setting fails" "$([ "$status" -ne 0 ] && contains 'tjentic/quiet' && echo 0 || echo 1)"
+done
+
+new_case preset_zero_wait
+jq '.minimumReleaseAge = "0 days"' "$case_dir/default.json" > "$case_dir/default.tmp"
+mv "$case_dir/default.tmp" "$case_dir/default.json"
+run_check
+assert "a preset with a zero wait, which Renovate drops, fails" "$([ "$status" -ne 0 ] && echo 0 || echo 1)"
+
 # The workflow is what picks the mode, so it must turn coverage on for the schedule and a manual run only.
 coverage_line=$(grep 'CHECK_COVERAGE:' "$repository_root/.github/workflows/renovate.yml" || true)
 assert "the workflow checks coverage on a schedule and a manual run only" \
   "$([[ $coverage_line == *"github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"* ]] && echo 0 || echo 1)"
 assert "the required check keeps its name" \
   "$(grep -q '^    name: Renovate automerge$' "$repository_root/.github/workflows/renovate.yml" && echo 0 || echo 1)"
+
+# main requires these beside `review`: GitHub merges an update without waiting for a check it does not require.
+assert "the required validation checks keep their names" \
+  "$(grep -q '^    name: Renovate config validator$' "$repository_root/.github/workflows/validate.yml" &&
+    grep -q '^    name: Check script tests$' "$repository_root/.github/workflows/validate.yml" && echo 0 || echo 1)"
 
 [ "$failures" -eq 0 ] || { echo "${failures} failed"; exit 1; }
 echo "all passed"

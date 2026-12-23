@@ -1,7 +1,7 @@
 # renovate-config
 
 The tjentic organization's shared Renovate configuration. It keeps every repository's plugin pins and other
-dependencies current: Renovate opens each update and merges every one itself once the repository's checks pass: minor,
+dependencies current: Renovate opens each update and GitHub merges every one once the repository's required checks pass: minor,
 patch, pin, pinDigest, digest and major updates, lock file maintenance and the group of `tjentic` pins. No agent or
 person merges one. A pull request whose checks fail is not merged, and the daily check opens an issue for it.
 
@@ -13,7 +13,7 @@ flowchart TB
         Check[daily check]:::inside
     end
     App -->|3 reads the org default| Inherited
-    App -->|4 opens updates, merges every one| Repos[tjentic repositories]:::outside
+    App -->|4 opens updates, which GitHub merges| Repos[tjentic repositories]:::outside
     App -->|5 looks up each publisher head| Publishers[Publisher repositories]:::outside
     Check -->|6 reads each repository's Renovate config and dashboard| Repos
     classDef inside fill:#1F6FEB,stroke:#0B3D91,color:#FFFFFF
@@ -25,24 +25,29 @@ flowchart TB
 | 1 | An org owner installs the hosted Mend Renovate app on the organization. See [set up the app](docs/setup/README.md). |
 | 2 | The org default config makes `default.json` the preset for every repository, with onboarding off and a repository's own config optional. |
 | 3 | The app reads `org-inherited-config.json` from this repository at the start of each run. |
-| 4 | For each repository it opens one pull request per group, then merges it itself once the checks pass, whatever the update type. |
+| 4 | For each repository it opens one pull request per group and turns on GitHub's auto-merge, whatever the update type. |
 | 5 | For a `tjentic` pin, in a marketplace file, a workflow or an `action.yml`, it looks up the head of the pinned repository's default branch. |
-| 6 | A daily workflow, which a pull request here runs without the organization checks, fails when a repository has no open "Dependency Dashboard" issue from Renovate, when the app is not installed on all repositories, when a Renovate pull request has been open more than a day, or when a repository's own Renovate config extends anything but the preset, turns automerge on or off, turns the dashboard off, sets a release delay option, holds updates for approval or a limit. For a pull request open more than a day it also opens an issue here, naming the pull request and the checks that hold it, and closes the issue once the pull request is gone. |
+| 6 | A daily workflow, which a pull request here runs without the organization checks, fails when a repository has no open "Dependency Dashboard" issue from Renovate, when the app is not installed on all repositories, when a public repository does not allow auto-merge or requires no test, when a Renovate pull request has been open more than a day, or when a repository's own Renovate config extends anything but the preset, turns automerge on or off, turns the dashboard off, sets a release delay option, holds updates for approval or a limit. For a pull request open more than a day it also opens an issue here, naming the pull request and the checks that hold it, and closes the issue once the pull request is gone. |
 
 ## What the preset does
 
-- Automerges every update, through Renovate itself (`platformAutomerge: false`), after the checks pass: minor, patch,
-  pin, pinDigest, digest and major updates, lock file maintenance and the group of `tjentic` pins below. Nobody
-  reviews one, because the owner decided that every update merges itself unless a test fails (Tommy, 2026-12-16). The
-  repositories' rulesets let Renovate merge without the required `review` status, and every update uses that. GitHub's
-  own auto-merge would wait for a status Renovate never sets. A repository that wants a gate on an update puts it in a
-  test, which fails the pull request.
+- Merges every update as soon as its checks pass, through GitHub's auto-merge (`platformAutomerge: true`): minor,
+  patch, pin, pinDigest, digest and major updates, lock file maintenance and the group of `tjentic` pins below.
+  Nobody reviews one, because the owner decided that every update merges itself unless a test fails (Tommy,
+  2026-12-16). Renovate posts the required `review` status on its own updates, by naming its release-age status
+  `review` with a wait of `1 second` outside the delay below (Renovate reads `0 days` as no wait and posts nothing), so GitHub does not wait for another Renovate run. It posts
+  nothing on a branch someone else has pushed to, which then needs its own review. GitHub waits only for required
+  checks, so a repository that wants a gate on an update puts it in a required test. A repository needs "Allow
+  auto-merge" on and a required test as well as `review`; without them an update waits for a later Renovate run, or merges untested. GitHub does not wait for a retest when
+  `main` moves after the checks ran, though Renovate's next run rebases a pull request still open, so a break from
+  combining two updates can show on `main`. A repository whose pull requests run no checks, and whose rules require
+  none, merges every update untested, since `review` is then its only status.
 - Leaves a pull request whose checks fail open, and the daily check opens an issue for it once it has been open a day.
   A fix to the cause, or a rule in the repository's own Renovate config, such as `allowedVersions` for a release a
-  dependency does not accept yet, lets Renovate merge it. The issue closes itself when the pull request is gone.
+  dependency does not accept yet, lets it merge. The issue closes itself when the pull request is gone.
 - Waits three days after a release from outside the `tjentic` organization (`minimumReleaseAge`), so a bad or
   malicious release is usually pulled before it lands. Only a source with a release time gets the delay: a third-party git
-  pin or a moved action tag has none, so it merges the night after its checks pass, which is the owner's decision. A `tjentic` pin has no delay (the rule exempts packages named `tjentic/…`, `tommystandards/…` or their `https://github.com/` URLs), and a security fix is exempt,
+  pin or a moved action tag has none, so it merges as soon as its required checks pass, which is the owner's decision. A `tjentic` pin has no delay (the rule exempts packages named `tjentic/…`, `tommystandards/…` or their `https://github.com/` URLs), and a security fix is exempt,
   because Renovate's vulnerability alerts clear the delay, in a repository whose dependency graph and Dependabot
   alerts are on. A source that publishes no release time, such as a Docker
   tag, is not delayed (`timestamp-optional`): required timestamps would hold those updates
