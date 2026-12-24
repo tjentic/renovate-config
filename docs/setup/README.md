@@ -46,7 +46,8 @@ one that skipped this.
 
 Every repository that pins `tommystandards` or `tjentic` content
 [watches its pins](https://github.com/tommystandards/renovate-config/blob/main/docs/watch-pins/README.md), so that none
-waits for Renovate's own next run.
+waits for Renovate's own next run. The daily check does not look for the watcher, so nothing reports a repository, public or
+private, that skipped it.
 
 ## Check the repositories
 
