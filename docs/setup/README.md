@@ -38,8 +38,15 @@ a change to the file, then wait a minute.
 
 On the free plan a private repository has no auto-merge, so a passing update waits for Renovate's next run. In every
 private repository, new, existing or newly made private,
-[ask Renovate to run when an update passes](https://github.com/tommystandards/github/blob/main/docs/renovate/README.md).
-The daily check cannot see private repositories, so nothing reports one that skipped this.
+[watch its pins with the private caller](https://github.com/tommystandards/renovate-config/blob/main/docs/watch-pins/README.md#a-private-repository),
+which also asks Renovate to run when an update passes. The daily check cannot see private repositories, so nothing reports
+one that skipped this.
+
+## A repository with pins
+
+Every repository that pins `tommystandards` or `tjentic` content
+[watches its pins](https://github.com/tommystandards/renovate-config/blob/main/docs/watch-pins/README.md), so that none
+waits for Renovate's own next run.
 
 ## Check the repositories
 
